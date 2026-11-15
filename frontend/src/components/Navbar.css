@@ -114,6 +114,25 @@
     .sop-nav-links .nav-link.active {
         box-shadow: inset 3px 0 0 var(--sop-tuerkis-hell);
     }
+
+    /* Mobile Ansicht (von Dalia): Benutzer-Menue untereinander und volle Breite */
+    .sop-navbar .navbar-collapse>.d-flex {
+        flex-direction: column;
+        align-items: stretch !important;
+        gap: 0.5rem !important;
+        padding-bottom: 0.5rem;
+    }
+
+    .sop-btn-neu {
+        padding: 0.65rem 1rem;
+        text-align: center;
+    }
+
+    .sop-benutzer {
+        justify-content: flex-start;
+        width: 100%;
+        padding: 0.4rem 0.5rem;
+    }
 }
 
 /* Zahl offener Einladungen neben "Einladungen" (nur Betreuer:innen) */

@@ -300,7 +300,7 @@ h5 {
   background-color: var(--sop-tuerkis);
 }
 
-/* ---------- Mobile Layout ---------- */
+/* ---------- Mobile Layout (von Dalia) ---------- */
 
 @media (max-width: 767.98px) {
   h1 {
@@ -320,6 +320,7 @@ h5 {
     padding: 1.1rem;
   }
 
+  /* 16px verhindert, dass iPhones beim Antippen eines Feldes hineinzoomen */
   .form-control,
   .form-select {
     font-size: 16px;
@@ -346,7 +347,7 @@ h5 {
     width: 100%;
   }
 
-  .pd-kennzahlen > div {
+  .pd-kennzahlen>div {
     flex: 1;
     min-width: 0;
     padding: 0.65rem 0.5rem;
@@ -392,11 +393,11 @@ h5 {
     flex-wrap: wrap;
   }
 
-  .pd-dokument > .btn {
+  .pd-dokument>.btn {
     margin-left: auto;
   }
 
-  .profil-daten > div {
+  .profil-daten>div {
     flex-wrap: wrap;
     gap: 0.25rem 0.75rem;
   }
@@ -406,7 +407,7 @@ h5 {
     overflow-wrap: anywhere;
   }
 
-  .cp-aktionen > .btn {
+  .cp-aktionen>.btn {
     flex: 1 1 9rem;
   }
 }

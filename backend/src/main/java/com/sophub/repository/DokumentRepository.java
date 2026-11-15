@@ -15,6 +15,7 @@ public interface DokumentRepository extends JpaRepository<Dokument, Long> {
     List<Dokument> findByHochgeladenVon(User user);
     List<Dokument> findByProjektId(Long projektId);
 
+    // Beim Loeschen eines Projekts: Dokumente bleiben erhalten, gehoeren aber zu keinem Projekt mehr
     @Modifying
     @Query("UPDATE Dokument d SET d.projekt = null WHERE d.projekt.id = :projektId")
     void trenneVonProjekt(@Param("projektId") Long projektId);

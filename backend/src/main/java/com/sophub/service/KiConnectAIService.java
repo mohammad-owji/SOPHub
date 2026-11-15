@@ -165,7 +165,10 @@ public class KiConnectAIService implements AIService {
         Map<String, Object> body = new HashMap<>();
         body.put("model", model);
         body.put("messages", messages);
-        if (maxTokens > 0) {
+        // Die Obergrenze gilt fuer Chat-Antworten. Strukturierte JSON-Antworten
+        // (z.B. KI-Ideenfinder, KI-Uebersicht) sind laenger und waeren sonst
+        // abgeschnitten und damit kein gueltiges JSON mehr.
+        if (maxTokens > 0 && !alsJson) {
             body.put("max_tokens", maxTokens);
         }
         if (alsJson) {
