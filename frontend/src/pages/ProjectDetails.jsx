@@ -161,6 +161,7 @@ function ProjectDetails() {
     const [mitteilungZugriff, setMitteilungZugriff] = useState(false);
     const [mitteilungAnzahl, setMitteilungAnzahl] = useState(0);
     const [chatZugriff, setChatZugriff] = useState(false);
+    const [chatUngelesen, setChatUngelesen] = useState(0);
     const [anforderungZugriff, setAnforderungZugriff] = useState(false);
     const [offeneAbgaben, setOffeneAbgaben] = useState(0);
 
@@ -646,8 +647,12 @@ function ProjectDetails() {
                                 aria-selected={aktiverReiter === "chat"}
                                 className={`pd-reiter-knopf ${aktiverReiter === "chat" ? "pd-reiter-aktiv" : ""}`}
                                 onClick={() => setReiter("chat")}
+                                title="Zahl = neue, noch nicht gelesene Nachrichten"
                             >
                                 Chat
+                                {chatUngelesen > 0 && (
+                                    <span className="pd-reiter-zahl pd-reiter-zahl-gruen">{chatUngelesen}</span>
+                                )}
                             </button>
                         )}
                         {anforderungZugriff && (
@@ -708,6 +713,8 @@ function ProjectDetails() {
                 <div className={aktiverReiter === "chat" ? "" : "d-none"}>
                     <ProjektChat
                         projektId={id}
+                        istAktiv={aktiverReiter === "chat"}
+                        onUngelesen={setChatUngelesen}
                         onZugriff={() => setChatZugriff(true)}
                         onKeinZugriff={() => setChatZugriff(false)}
                     />

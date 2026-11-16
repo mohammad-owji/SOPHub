@@ -22,6 +22,11 @@
   --sop-tuerkis-flaeche: #e6f4f2;
   /* sehr helle Flaeche, z.B. Abzeichen-Hintergrund */
 
+  /* Gruen: Hinweis auf Neues/Ungelesenes (z.B. Zaehler am Chat-Reiter) */
+  --sop-gruen: #16a34a;
+  --sop-gruen-dunkel: #15803d;
+  --sop-gruen-flaeche: #dcfce7;
+
   /* Neutrale Farben */
   --sop-hintergrund: #f5f7fa;
   /* Seitenhintergrund */

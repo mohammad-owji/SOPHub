@@ -248,3 +248,8 @@
     font-size: 0.78rem;
     color: var(--sop-text-leise);
 }
+/* Gruener Zaehler am Chat-Reiter: neue, noch nicht gelesene Nachrichten */
+.pd-reiter-zahl-gruen {
+    background: var(--sop-gruen-flaeche);
+    color: var(--sop-gruen-dunkel);
+}
