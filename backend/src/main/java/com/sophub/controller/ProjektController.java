@@ -151,7 +151,7 @@ public class ProjektController {
             aenderung.setStudiengang(getrimmt(projekt.getStudiengang()));
             aenderung.setProjektart(getrimmt(projekt.getProjektart()));
             aenderung.setGruppenanzahl(gruppenanzahl);
-            return ResponseEntity.ok(projektService.aktualisieren(id, aenderung, betreuerId));
+            return ResponseEntity.ok(projektService.aktualisieren(id, aenderung, betreuerId, authentication.getName()));
         } catch (EmailService.EmailVersandException e) {
             return ResponseEntity.status(502).body(e.getMessage());
         } catch (Exception e) {

@@ -30,6 +30,7 @@ class MitgliedschaftServiceTest {
     @Mock UserRepository userRepository;
     @Mock EmailService emailService;
     @Mock BetreuungsEinladungRepository betreuungsEinladungRepository;
+    @Mock ProjektChatService projektChatService;
     @InjectMocks MitgliedschaftService service;
 
     private User user(String benutzername, long id, String rolle) {

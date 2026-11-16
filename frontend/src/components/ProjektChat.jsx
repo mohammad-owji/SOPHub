@@ -174,6 +174,15 @@ function ProjektChat({ projektId, onZugriff, onKeinZugriff }) {
                         <p className="text-muted mb-0">Noch keine Nachrichten. Schreib die erste.</p>
                     ) : (
                         nachrichten.map((n) => {
+                            // Automatische Status-Zeile (Projekt erstellt, Datei hochgeladen ...):
+                            // mittig als Zeitleisten-Eintrag, wie der Verlauf bei GitHub.
+                            if (n.ereignis) {
+                                return (
+                                    <div key={n.id} className="pc-ereignis">
+                                        <span className="pc-ereignis-text">{n.text}</span>
+                                    </div>
+                                );
+                            }
                             const rechts = n.autor?.seite === "rechts";
                             const farbe = avatarFarbe(n.autor);
                             return (

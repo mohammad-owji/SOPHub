@@ -49,13 +49,15 @@ public class ProjektService {
     private final AIService aiService;
     private final AnonymizerService anonymizerService;
     private final BetreuerService betreuerService;
+    private final ProjektChatService projektChatService;
 
     public ProjektService(ProjektRepository projektRepository,
                           ProjektMitgliedRepository projektMitgliedRepository,
                           DokumentRepository dokumentRepository,
                           UserRepository userRepository,
                           EmailService emailService, AIService aiService,
-                          AnonymizerService anonymizerService, BetreuerService betreuerService) {
+                          AnonymizerService anonymizerService, BetreuerService betreuerService,
+                          ProjektChatService projektChatService) {
         this.projektRepository = projektRepository;
         this.projektMitgliedRepository = projektMitgliedRepository;
         this.dokumentRepository = dokumentRepository;
@@ -64,6 +66,7 @@ public class ProjektService {
         this.aiService = aiService;
         this.anonymizerService = anonymizerService;
         this.betreuerService = betreuerService;
+        this.projektChatService = projektChatService;
     }
 
     public List<Projekt> alleProjeKte() {
@@ -164,6 +167,12 @@ public class ProjektService {
         // KI-Zusammenfassung wird nicht mehr synchron beim Anlegen erzeugt (blockierte die Anfrage),
         // sondern on-demand über GET /sop/api/projekte/{id}/ki-uebersicht.
 
+        // Status-Zeile im Projekt-Chat: Projekt wurde erstellt (ggf. mit Betreuungsanfrage)
+        projektChatService.ereignisProjektErstellt(gespeichert, student);
+        if (betreuer != null) {
+            projektChatService.ereignisAnfrageGesendet(gespeichert, student, betreuer);
+        }
+
         // Eingeladener Betreuer bekommt eine Projektanfrage mit Link zur Einladungsseite
         if (betreuer != null) {
             emailService.sendeProjektAnfrageEmail(betreuer, student, gespeichert);
@@ -193,14 +202,22 @@ public class ProjektService {
     }
 
     public Projekt aktualisieren(Long id, Projekt aktuell) {
-        return aktualisieren(id, aktuell, null);
+        return aktualisieren(id, aktuell, null, null);
     }
 
     public Projekt aktualisieren(Long id, Projekt aktuell, Long betreuerId) {
+        return aktualisieren(id, aktuell, betreuerId, null);
+    }
+
+    public Projekt aktualisieren(Long id, Projekt aktuell, Long betreuerId, String benutzername) {
         Projekt vorhandenes = projektRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Projekt nicht gefunden."));
 
         String statusVorher = vorhandenes.getStatus();
+
+        // Für die Status-Zeile im Chat festhalten, was sich ändert
+        String titelVorher = vorhandenes.getTitel();
+        String beschreibungVorher = vorhandenes.getBeschreibung();
 
         User neuerBetreuer = null;
         if (betreuerId != null) {
@@ -246,7 +263,32 @@ public class ProjektService {
             vorhandenes.setKiGeneriert(false);
         }
 
+        boolean titelGeaendert = aktuell.getTitel() != null && !aktuell.getTitel().equals(titelVorher);
+        boolean beschreibungGeaendert = aktuell.getBeschreibung() != null
+                && !aktuell.getBeschreibung().equals(beschreibungVorher);
+
         Projekt gespeichert = projektRepository.save(vorhandenes);
+
+        // Status-Zeile im Projekt-Chat: Wer hat was bearbeitet?
+        User handelnder = benutzername == null ? null
+                : userRepository.findByBenutzername(benutzername).orElse(null);
+        if (handelnder == null) {
+            handelnder = gespeichert.getStudent();
+        }
+        if (titelGeaendert || beschreibungGeaendert) {
+            String was;
+            if (titelGeaendert && beschreibungGeaendert) {
+                was = "Titel und Beschreibung";
+            } else if (titelGeaendert) {
+                was = "Titel";
+            } else {
+                was = "Beschreibung";
+            }
+            projektChatService.ereignisProjektBearbeitet(gespeichert, handelnder, was);
+        }
+        if (neuerBetreuer != null) {
+            projektChatService.ereignisAnfrageGesendet(gespeichert, handelnder, neuerBetreuer);
+        }
 
         if (neuerBetreuer != null && gespeichert.getStudent() != null) {
             emailService.sendeProjektAnfrageEmailSofort(neuerBetreuer, gespeichert.getStudent(), gespeichert);
@@ -298,6 +340,9 @@ public class ProjektService {
 
         Projekt gespeichert = projektRepository.save(projekt);
 
+        // Status-Zeile im Projekt-Chat: Anfrage angenommen
+        projektChatService.ereignisAnfrageAngenommen(gespeichert, betreuer);
+
         // Student informieren: Projektanfrage wurde angenommen
         if (gespeichert.getStudent() != null) {
             emailService.sendeProjektEntscheidungEmail(gespeichert.getStudent(), betreuer, gespeichert, true);
@@ -338,6 +383,9 @@ public class ProjektService {
         projekt.setAbgelehntAm(LocalDateTime.now());
 
         Projekt gespeichert = projektRepository.save(projekt);
+
+        // Status-Zeile im Projekt-Chat: Anfrage abgelehnt (mit Grund)
+        projektChatService.ereignisAnfrageAbgelehnt(gespeichert, betreuer, grund);
 
         // Ganzes Team informieren (Ersteller:in und Teammitglieder), mit Grund
         if (gespeichert.getStudent() != null) {

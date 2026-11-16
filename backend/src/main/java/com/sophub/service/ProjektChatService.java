@@ -8,11 +8,14 @@ import com.sophub.repository.ProjektChatRepository;
 import com.sophub.repository.ProjektMitgliedRepository;
 import com.sophub.repository.ProjektRepository;
 import com.sophub.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -28,7 +31,13 @@ import java.util.List;
 @Service
 public class ProjektChatService {
 
+    private static final Logger log = LoggerFactory.getLogger(ProjektChatService.class);
+
     private static final int MAX_TEXT = 2000;
+
+    // Zeitstempel in den Ereignis-Zeilen, z.B. "am 16.11.2026 um 14:30"
+    private static final DateTimeFormatter EREIGNIS_ZEIT =
+            DateTimeFormatter.ofPattern("dd.MM.yyyy 'um' HH:mm");
 
     private final ProjektChatRepository chatRepository;
     private final ProjektRepository projektRepository;
@@ -94,6 +103,9 @@ public class ProjektChatService {
         ProjektChatNachricht nachricht = chatRepository.findById(nachrichtId)
                 .filter(n -> n.getProjekt().getId().equals(projektId))
                 .orElseThrow(() -> new IllegalArgumentException("Nachricht nicht gefunden."));
+        if (nachricht.isEreignis()) {
+            throw new AccessDeniedException("Automatische Status-Einträge können nicht gelöscht werden.");
+        }
         if (!nachricht.getAutor().getId().equals(zugang.user().getId())) {
             throw new AccessDeniedException("Sie können nur Ihre eigenen Nachrichten löschen.");
         }
@@ -107,13 +119,16 @@ public class ProjektChatService {
     // ---------------------------------------------------------------- Hilfsmethoden
 
     private NachrichtAnsicht abbilden(ProjektChatNachricht n, Zugang zugang) {
+        boolean ereignis = n.isEreignis();
         return new NachrichtAnsicht(
                 n.getId(),
                 n.isGeloescht() ? "" : n.getText(),
                 n.isGeloescht(),
+                ereignis,
                 n.getErstelltAm(),
                 person(n.getAutor(), zugang.projekt()),
-                n.getAutor().getId().equals(zugang.user().getId()));
+                // Ereignis-Zeilen gehören niemandem - kein Löschen-Link
+                !ereignis && n.getAutor().getId().equals(zugang.user().getId()));
     }
 
     private Zugang pruefeZugang(Long projektId, String benutzername) {
@@ -173,6 +188,90 @@ public class ProjektChatService {
 
     public record PersonAnsicht(Long id, String vorname, String name, String rolle, String seite) {}
 
-    public record NachrichtAnsicht(Long id, String text, boolean geloescht, LocalDateTime erstelltAm,
-                                   PersonAnsicht autor, boolean eigene) {}
+    public record NachrichtAnsicht(Long id, String text, boolean geloescht, boolean ereignis,
+                                   LocalDateTime erstelltAm, PersonAnsicht autor, boolean eigene) {}
+
+    // ---------------------------------------------------------------- Ereignis-/Status-Zeilen
+    //
+    // Diese Methoden werden von anderen Services (Projekt, Mitgliedschaft, Dokument) aufgerufen,
+    // wenn im Projekt etwas passiert. Sie schreiben eine automatische "Status"-Zeile in den Chat,
+    // die im Verlauf mittig als Zeitleisten-Eintrag erscheint (wie der Verlauf bei GitHub).
+    //
+    // Bewusst fehlertolerant: Schlägt das Schreiben fehl, wird nur geloggt - die eigentliche
+    // Aktion (Projekt anlegen, Datei hochladen ...) darf daran nicht scheitern.
+
+    /** "… hat das Projekt „…" erstellt." */
+    public void ereignisProjektErstellt(Projekt projekt, User autor) {
+        schreibe(projekt, autor, name(autor) + " hat das Projekt „" + titel(projekt) + "“ " + jetzt() + " erstellt.");
+    }
+
+    /** "… hat die Anfrage an … gesendet – noch nicht bestätigt." */
+    public void ereignisAnfrageGesendet(Projekt projekt, User autor, User betreuer) {
+        if (betreuer == null) return;
+        schreibe(projekt, autor, name(autor) + " hat die Betreuungsanfrage an " + name(betreuer)
+                + " gesendet " + jetzt() + " – noch nicht bestätigt.");
+    }
+
+    /** "… hat die Projektanfrage angenommen." */
+    public void ereignisAnfrageAngenommen(Projekt projekt, User betreuer) {
+        schreibe(projekt, betreuer, name(betreuer) + " hat die Projektanfrage " + jetzt() + " angenommen.");
+    }
+
+    /** "… hat die Projektanfrage abgelehnt (Grund …)." */
+    public void ereignisAnfrageAbgelehnt(Projekt projekt, User betreuer, String grund) {
+        String zusatz = (grund == null || grund.isBlank()) ? "" : " (Grund: " + grund.trim() + ")";
+        schreibe(projekt, betreuer, name(betreuer) + " hat die Projektanfrage " + jetzt() + " abgelehnt" + zusatz + ".");
+    }
+
+    /** "… hat … zum Projekt hinzugefügt." */
+    public void ereignisMitgliedHinzugefuegt(Projekt projekt, User autor, User mitglied) {
+        schreibe(projekt, autor, name(autor) + " hat " + name(mitglied) + " " + jetzt()
+                + " zum Projekt hinzugefügt.");
+    }
+
+    /** "… hat das Projekt bearbeitet (…)." */
+    public void ereignisProjektBearbeitet(Projekt projekt, User autor, String was) {
+        String zusatz = (was == null || was.isBlank()) ? "" : " (" + was.trim() + ")";
+        schreibe(projekt, autor, name(autor) + " hat das Projekt " + jetzt() + " bearbeitet" + zusatz + ".");
+    }
+
+    /** "… hat die Datei „…" hochgeladen/gelöscht." */
+    public void ereignisDatei(Projekt projekt, User autor, String dateiName, boolean hochgeladen) {
+        if (projekt == null) return; // Dateien ohne Projektbezug haben keinen Chat
+        String aktion = hochgeladen ? "hochgeladen" : "gelöscht";
+        schreibe(projekt, autor, name(autor) + " hat die Datei „" + (dateiName == null ? "" : dateiName)
+                + "“ " + jetzt() + " " + aktion + ".");
+    }
+
+    private void schreibe(Projekt projekt, User autor, String text) {
+        if (projekt == null || autor == null || text == null || text.isBlank()) return;
+        try {
+            ProjektChatNachricht nachricht = new ProjektChatNachricht();
+            nachricht.setProjekt(projekt);
+            nachricht.setAutor(autor);
+            nachricht.setText(text.trim());
+            nachricht.setTyp(ProjektChatNachricht.Typ.EREIGNIS);
+            chatRepository.save(nachricht);
+        } catch (Exception e) {
+            log.warn("Ereignis-Zeile für Projekt {} konnte nicht geschrieben werden: {}",
+                    projekt.getId(), e.getMessage());
+        }
+    }
+
+    private static String name(User user) {
+        if (user == null) return "Jemand";
+        String vorname = user.getVorname() == null ? "" : user.getVorname().trim();
+        String nachname = user.getName() == null ? "" : user.getName().trim();
+        String ganz = (vorname + " " + nachname).trim();
+        return ganz.isEmpty() ? "Jemand" : ganz;
+    }
+
+    private static String titel(Projekt projekt) {
+        String titel = projekt == null ? null : projekt.getTitel();
+        return (titel == null || titel.isBlank()) ? "ohne Titel" : titel.trim();
+    }
+
+    private static String jetzt() {
+        return "am " + LocalDateTime.now().format(EREIGNIS_ZEIT);
+    }
 }

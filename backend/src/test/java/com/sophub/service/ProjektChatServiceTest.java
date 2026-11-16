@@ -18,8 +18,11 @@ import org.springframework.security.access.AccessDeniedException;
 import java.util.List;
 import java.util.Optional;
 
+import org.mockito.ArgumentCaptor;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -141,6 +144,41 @@ class ProjektChatServiceTest {
         assertThatThrownBy(() -> service.loeschen(10L, 1L, "stud"))
                 .isInstanceOf(AccessDeniedException.class);
         assertThat(n.isGeloescht()).isFalse();
+    }
+
+    @Test
+    void ereignisWirdAlsStatusZeileGespeichert() {
+        User ersteller = user(1, "chef");
+        Projekt p = projekt(10, ersteller, null, "ENTWURF");
+        p.setTitel("Mein Projekt");
+
+        service.ereignisProjektErstellt(p, ersteller);
+
+        ArgumentCaptor<ProjektChatNachricht> captor = ArgumentCaptor.forClass(ProjektChatNachricht.class);
+        verify(chatRepository).save(captor.capture());
+        ProjektChatNachricht gespeichert = captor.getValue();
+        assertThat(gespeichert.getTyp()).isEqualTo(ProjektChatNachricht.Typ.EREIGNIS);
+        assertThat(gespeichert.getAutor()).isEqualTo(ersteller);
+        assertThat(gespeichert.getText()).contains("Mein Projekt").contains("erstellt");
+    }
+
+    @Test
+    void ereignisZeileKannNichtGeloeschtWerden() {
+        User ersteller = user(1, "chef");
+        Projekt p = projekt(10, ersteller, null, "ENTWURF");
+        ProjektChatNachricht ereignis = new ProjektChatNachricht();
+        ereignis.setId(1L);
+        ereignis.setProjekt(p);
+        ereignis.setAutor(ersteller);
+        ereignis.setTyp(ProjektChatNachricht.Typ.EREIGNIS);
+
+        when(projektRepository.findById(10L)).thenReturn(Optional.of(p));
+        when(userRepository.findByBenutzername("chef")).thenReturn(Optional.of(ersteller));
+        when(chatRepository.findById(1L)).thenReturn(Optional.of(ereignis));
+
+        assertThatThrownBy(() -> service.loeschen(10L, 1L, "chef"))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThat(ereignis.isGeloescht()).isFalse();
     }
 
     @Test
