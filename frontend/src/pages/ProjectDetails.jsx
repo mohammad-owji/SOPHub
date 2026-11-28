@@ -573,52 +573,6 @@ function ProjectDetails() {
                     </section>
                 )}
 
-                {(darfProjektLoeschen || darfLoeschanfrageSenden) && (
-                    <section className="card mb-4">
-                        <div className="card-body d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-                            <div>
-                                <h2 className="h5 mb-1">Projekt löschen</h2>
-                                <p className="text-muted mb-0">
-                                    {betreuerZugewiesen
-                                        ? "Bei zugewiesenem Betreuer kann nur dieser das Projekt löschen."
-                                        : "Da kein Betreuer zugewiesen ist, kann das Team das Projekt selbst löschen."}
-                                </p>
-                                {loeschFehler && <div className="alert alert-danger py-2 mt-2 mb-0">{loeschFehler}</div>}
-                                {loeschanfrageFehler && (
-                                    <div className="alert alert-danger py-2 mt-2 mb-0">{loeschanfrageFehler}</div>
-                                )}
-                                {loeschanfrageGesendet && (
-                                    <div className="alert alert-success py-2 mt-2 mb-0">
-                                        Die Löschanfrage wurde an den Betreuer gesendet.
-                                    </div>
-                                )}
-                            </div>
-                            <div className="d-flex flex-column flex-sm-row gap-2">
-                                {darfLoeschanfrageSenden && !loeschanfrageGesendet && (
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline-primary"
-                                        onClick={loeschanfrageSenden}
-                                        disabled={loeschanfrageLaedt}
-                                    >
-                                        {loeschanfrageLaedt ? "Wird gesendet..." : "Löschanfrage senden"}
-                                    </button>
-                                )}
-                                {darfProjektLoeschen && (
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline-danger"
-                                        onClick={projektLoeschen}
-                                        disabled={wirdGeloescht}
-                                    >
-                                        {wirdGeloescht ? "Wird gelöscht..." : "Projekt löschen"}
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    </section>
-                )}
-
                 {/* Betreuung: Grund einer Ablehnung (fuer das Team), spaeter auch Co-Betreuung und Uebergabe.
                     Die Komponente entscheidet selbst, was die angemeldete Person sehen darf. */}
                 <ProjektBetreuung projekt={projekt} projektId={id} istTeam={darfBearbeiten} />
@@ -645,7 +599,7 @@ function ProjectDetails() {
                                 title="Zahl = Abgaben, bei denen Sie gerade etwas tun müssen"
                             >
                                 Abgaben
-                                {offeneAbgaben > 0 && <span className="pd-reiter-zahl">{offeneAbgaben} offen</span>}
+                                <span className="pd-reiter-zahl">{offeneAbgaben} offen</span>
                             </button>
                         )}
                         {mitteilungZugriff && (
@@ -1037,7 +991,7 @@ function ProjectDetails() {
 
                     {/* Rechte Spalte */}
                     <div className="col-lg-4 d-flex flex-column gap-4">
-                        {darfBearbeiten && (
+                        {(darfBearbeiten || istBetreuer) && (
                             <>
                                 <div className="card">
                                     <div className="card-body">
@@ -1063,8 +1017,31 @@ function ProjectDetails() {
                                             <dd>{projekt.gruppenanzahl != null ? `${projekt.gruppenanzahl} Personen` : "–"}</dd>
                                         </dl>
 
-                                        {/* Nur die Ersteller:in darf das Projekt loeschen (prueft auch das Backend) */}
-                                        {istErsteller && (
+                                        {darfLoeschanfrageSenden && (
+                                            <div className="mt-3 pt-3 border-top">
+                                                <p className="text-muted mb-2">
+                                                    Bei zugewiesenem Betreuer kann nur dieser das Projekt löschen.
+                                                </p>
+                                                {loeschanfrageFehler && (
+                                                    <div className="alert alert-danger py-2">{loeschanfrageFehler}</div>
+                                                )}
+                                                {loeschanfrageGesendet ? (
+                                                    <div className="alert alert-success py-2 mb-0">
+                                                        Die Löschanfrage wurde an den Betreuer gesendet.
+                                                    </div>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-outline-primary w-100"
+                                                        onClick={loeschanfrageSenden}
+                                                        disabled={loeschanfrageLaedt}
+                                                    >
+                                                        {loeschanfrageLaedt ? "Wird gesendet..." : "Löschanfrage senden"}
+                                                    </button>
+                                                )}
+                                            </div>
+                                        )}
+                                        {darfProjektLoeschen && (
                                             <div className="mt-3 pt-3 border-top">
                                                 {loeschFehler && <div className="alert alert-danger py-2">{loeschFehler}</div>}
                                                 <button
@@ -1080,17 +1057,18 @@ function ProjectDetails() {
                                     </div>
                                 </div>
 
-                                <div className="card">
-                                    <div className="card-body">
-                                        <div className="d-flex justify-content-between align-items-center mb-3">
-                                            <h5 className="pd-abschnitt mb-0">Team</h5>
+                                {darfBearbeiten && (
+                                    <div className="card">
+                                        <div className="card-body">
+                                            <div className="d-flex justify-content-between align-items-center mb-3">
+                                                <h5 className="pd-abschnitt mb-0">Team</h5>
 
-                                            {projekt.gruppenanzahl != null && (
-                                                <span className={`badge ${maxErreicht ? "bg-secondary" : "bg-primary"}`}>
-                                                    {aktuelleGroesse} / {projekt.gruppenanzahl}
-                                                </span>
-                                            )}
-                                        </div>
+                                                {projekt.gruppenanzahl != null && (
+                                                    <span className={`badge ${maxErreicht ? "bg-secondary" : "bg-primary"}`}>
+                                                        {aktuelleGroesse} / {projekt.gruppenanzahl}
+                                                    </span>
+                                                )}
+                                            </div>
 
                                         <div className="pd-person">
                                             <span className="pd-avatar">
@@ -1193,8 +1171,9 @@ function ProjectDetails() {
                                                 )}
                                             </div>
                                         )}
+                                        </div>
                                     </div>
-                                </div>
+                                )}
                             </>
                         )}
                     </div>

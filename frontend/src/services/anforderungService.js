@@ -44,12 +44,12 @@ export async function reicheEin(projektId, anforderungId, datei, kommentar) {
     return pruefe(response);
 }
 
-// ergebnis = "OK" oder "UEBERARBEITEN"
-export async function pruefeAbgabe(projektId, anforderungId, ergebnis, kommentar) {
+// ergebnis = "OK" oder "UEBERARBEITEN"; frist nur bei UeBERARBEITEN
+export async function pruefeAbgabe(projektId, anforderungId, ergebnis, kommentar, frist) {
     const response = await fetch(`${basis(projektId)}/${anforderungId}/pruefen`, {
         method: "POST",
         headers: { ...authHeaders(), "Content-Type": "application/json" },
-        body: JSON.stringify({ ergebnis, kommentar }),
+        body: JSON.stringify({ ergebnis, kommentar, frist }),
     });
     return pruefe(response);
 }
