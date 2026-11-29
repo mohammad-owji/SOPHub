@@ -68,7 +68,7 @@ public class AnforderungController {
                                      @RequestBody Pruefung anfrage, Authentication authentication) {
         try {
             anforderungService.pruefen(projektId, anforderungId, authentication.getName(),
-                    anfrage.ergebnis(), anfrage.kommentar());
+                    anfrage.ergebnis(), anfrage.kommentar(), anfrage.frist());
             return ResponseEntity.noContent().build();
         } catch (AccessDeniedException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
@@ -93,5 +93,5 @@ public class AnforderungController {
     // frist als Text im Format JJJJ-MM-TT (z.B. "2026-11-15") oder leer
     record NeueAnforderung(String typ, String titel, String beschreibung, String frist) {}
 
-    record Pruefung(String ergebnis, String kommentar) {}
+    record Pruefung(String ergebnis, String kommentar, String frist) {}
 }

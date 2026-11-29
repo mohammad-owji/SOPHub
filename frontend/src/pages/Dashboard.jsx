@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import ProjektStatusBadge from "../components/ProjektStatus";
 import { getAuth, getAlleProjekte, getMeineProjekte, getMeineEinladungen } from "../services/api";
+import { getMitteilungen } from "../services/mitteilungService";
+import { getAnforderungen } from "../services/anforderungService";
 import "./Dashboard.css";
 
 // Schnellzugriff rechts (nur Seiten, die es wirklich gibt), je nach Rolle
@@ -28,6 +30,8 @@ function Dashboard() {
     const [alleProjekte, setAlleProjekte] = useState([]);
     const [meineProjekte, setMeineProjekte] = useState([]);
     const [einladungen, setEinladungen] = useState([]);
+    const [mitteilungsAnzahl, setMitteilungsAnzahl] = useState(0);
+    const [offeneAnforderungsAnzahl, setOffeneAnforderungsAnzahl] = useState(0);
     const [laedt, setLaedt] = useState(true);
     const [fehler, setFehler] = useState("");
 
@@ -42,10 +46,33 @@ function Dashboard() {
         const anfragen = istBetreuer ? getMeineEinladungen() : Promise.resolve([]);
 
         Promise.all([getAlleProjekte(), eigene, anfragen])
-            .then(([alle, meine, einl]) => {
+            .then(async ([alle, meine, einl]) => {
                 setAlleProjekte(alle || []);
                 setMeineProjekte(meine || []);
                 setEinladungen(einl || []);
+
+                if (!istBetreuer && (meine || []).length > 0) {
+                    const zahlen = await Promise.all(
+                        meine.map(async (projekt) => {
+                            const [mitteilungen, anforderungen] = await Promise.all([
+                                getMitteilungen(projekt.id).catch(() => []),
+                                getAnforderungen(projekt.id).catch(() => null),
+                            ]);
+                            const offene = (anforderungen?.anforderungen || []).filter((anforderung) =>
+                                anforderung.status === "ANGEFORDERT" || anforderung.status === "UEBERARBEITEN"
+                            ).length;
+                            return {
+                                mitteilungen: Array.isArray(mitteilungen) ? mitteilungen.length : 0,
+                                offene,
+                            };
+                        })
+                    );
+                    setMitteilungsAnzahl(zahlen.reduce((summe, wert) => summe + wert.mitteilungen, 0));
+                    setOffeneAnforderungsAnzahl(zahlen.reduce((summe, wert) => summe + wert.offene, 0));
+                } else {
+                    setMitteilungsAnzahl(0);
+                    setOffeneAnforderungsAnzahl(0);
+                }
             })
             .catch(() => setFehler("Daten konnten nicht geladen werden. Läuft das Backend?"))
             .finally(() => setLaedt(false));
@@ -66,7 +93,8 @@ function Dashboard() {
         : [
             { symbol: "▤", zahl: meineProjekte.length, text: "Meine Projekte", ziel: "/my-projects" },
             { symbol: "⏳", zahl: zaehle(meineProjekte, "OFFEN"), text: "Warten auf Betreuer", ziel: "/my-projects" },
-            { symbol: "✓", zahl: zaehle(meineProjekte, "ANGENOMMEN"), text: "Angenommen", ziel: "/my-projects" },
+            { symbol: "✉", zahl: mitteilungsAnzahl, text: "Mitteilungen", ziel: "/my-projects" },
+            { symbol: "▦", zahl: offeneAnforderungsAnzahl, text: "Offene Abgaben", ziel: "/my-projects" },
             { symbol: "▦", zahl: alleProjekte.length, text: "Projekte im Portal", ziel: "/projects" },
         ];
 

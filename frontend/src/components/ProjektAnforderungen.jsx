@@ -101,6 +101,7 @@ function ProjektAnforderungen({ projektId, onGeladen, onKeinZugriff, onEingereic
     // Betreuung: Einreichung pruefen
     const [pruefenFuer, setPruefenFuer] = useState(null);
     const [pruefKommentar, setPruefKommentar] = useState("");
+    const [pruefFrist, setPruefFrist] = useState("");
 
     const [ansichtDokument, setAnsichtDokument] = useState(null);
 
@@ -196,11 +197,16 @@ function ProjektAnforderungen({ projektId, onGeladen, onKeinZugriff, onEingereic
             setFehler("Bitte beschreiben Sie, was überarbeitet werden soll.");
             return;
         }
+        if (ergebnis === "UEBERARBEITEN" && !pruefFrist) {
+            setFehler("Bitte setzen Sie ein neues Abgabedatum.");
+            return;
+        }
         setSendet(true);
         try {
-            await pruefeAbgabe(projektId, anforderungId, ergebnis, pruefKommentar);
+            await pruefeAbgabe(projektId, anforderungId, ergebnis, pruefKommentar, pruefFrist);
             setPruefenFuer(null);
             setPruefKommentar("");
+            setPruefFrist("");
             setErfolg(
                 ergebnis === "OK"
                     ? "Dokument akzeptiert. Das Team wird per E-Mail informiert."
@@ -378,8 +384,11 @@ function ProjektAnforderungen({ projektId, onGeladen, onKeinZugriff, onEingereic
                             const frist = datumAlsText(a.frist);
                             const offen = a.status === "ANGEFORDERT" || a.status === "UEBERARBEITEN";
                             const ueberfaellig = offen && frist && frist < heutigesDatum;
-                            const darfEinreichen = istTeam && a.status !== "AKZEPTIERT";
+                            const darfEinreichen = istTeam && (a.status === "ANGEFORDERT" || a.status === "UEBERARBEITEN");
                             const darfPruefen = istBetreuer && a.status === "EINGEREICHT";
+                            const letzteEinreichung = [...(a.verlauf || [])]
+                                .reverse()
+                                .find((eintrag) => eintrag.art === "EINGEREICHT");
                             let fassung = 0;
 
                             return (
@@ -400,6 +409,27 @@ function ProjektAnforderungen({ projektId, onGeladen, onKeinZugriff, onEingereic
                                     </div>
 
                                     {a.beschreibung && <p className="pa-text">{a.beschreibung}</p>}
+
+                                    {(istBetreuer && a.status !== "ANGEFORDERT" ||
+                                        istTeam && (a.status === "EINGEREICHT" || a.status === "UEBERARBEITEN" || a.status === "AKZEPTIERT")) &&
+                                        letzteEinreichung?.dokumentId && (
+                                            <div className="pa-einreichung-hinweis">
+                                                <span>
+                                                    {a.status === "EINGEREICHT"
+                                                        ? "Das Team hat ein Dokument hochgeladen."
+                                                        : a.status === "AKZEPTIERT"
+                                                            ? "Das eingereichte Dokument wurde akzeptiert."
+                                                            : "Eine eingereichte Fassung ist vorhanden."}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-sm btn-outline-primary"
+                                                    onClick={() => dateiOeffnen(letzteEinreichung)}
+                                                >
+                                                    Dokument ansehen
+                                                </button>
+                                            </div>
+                                        )}
 
                                     {a.verlauf?.length > 0 && (
                                         <ol className="pa-verlauf">
@@ -505,6 +535,17 @@ function ProjektAnforderungen({ projektId, onGeladen, onKeinZugriff, onEingereic
                                                 placeholder="Bei „Überarbeiten“ Pflicht: Was soll geändert werden? Bei „Akzeptieren“ optional."
                                                 autoFocus
                                             />
+                                            <label className="form-label mt-3" htmlFor={`pa-frist-ueberarbeiten-${a.id}`}>
+                                                Neues Abgabedatum bei Überarbeitung
+                                            </label>
+                                            <input
+                                                id={`pa-frist-ueberarbeiten-${a.id}`}
+                                                type="date"
+                                                className="form-control"
+                                                min={heutigesDatum}
+                                                value={pruefFrist}
+                                                onChange={(e) => setPruefFrist(e.target.value)}
+                                            />
                                             <div className="d-flex flex-wrap gap-2 mt-2">
                                                 <button
                                                     type="button"
@@ -528,6 +569,7 @@ function ProjektAnforderungen({ projektId, onGeladen, onKeinZugriff, onEingereic
                                                     onClick={() => {
                                                         setPruefenFuer(null);
                                                         setPruefKommentar("");
+                                                        setPruefFrist("");
                                                     }}
                                                 >
                                                     Abbrechen
@@ -566,6 +608,7 @@ function ProjektAnforderungen({ projektId, onGeladen, onKeinZugriff, onEingereic
                                                         setEinreichenFuer(null);
                                                         setPruefenFuer(a.id);
                                                         setPruefKommentar("");
+                                                        setPruefFrist("");
                                                     }}
                                                 >
                                                     Prüfen

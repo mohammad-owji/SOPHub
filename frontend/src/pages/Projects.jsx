@@ -30,6 +30,7 @@ const BEISPIEL_KONTO = "sophub.beispielprojekte";
 
 function Projects({ scope = "alle" }) {
     const navigate = useNavigate();
+    const auth = getAuth();
 
     const [projects, setProjects] = useState([]);
     const [error, setError] = useState("");
@@ -42,7 +43,7 @@ function Projects({ scope = "alle" }) {
     const istAktuell = scope === "aktuell";
     const ansicht = ANSICHT[scope] || ANSICHT.alle;
     // Betreuer:innen legen keine eigenen Projekte an
-    const istBetreuer = getAuth()?.rolle === "PROFESSOR";
+    const istBetreuer = auth?.rolle === "PROFESSOR";
 
     useEffect(() => {
         setError("");
@@ -52,7 +53,6 @@ function Projects({ scope = "alle" }) {
         setStatusFilter("alle");
         setSemesterFilter("alle");
 
-        const auth = getAuth();
         if ((istMeine || istAktuell) && !auth?.id) {
             setError("Bitte zuerst einloggen, um Ihre Projekte zu sehen.");
             setProjects([]);
@@ -219,12 +219,32 @@ function Projects({ scope = "alle" }) {
                     <div className="row g-4">
                         {filteredProjects.map((project) => (
                             <div className="col-md-6 col-xl-4" key={project.id}>
-                                <Link className="card proj-karte" to={`/projectdetails/${project.id}`}>
+                            {(() => {
+                                const istMeinProjekt = Boolean(
+                                    project.zugangsberechtigt
+                                    || project.student?.id === auth?.id
+                                    || project.betreuer?.id === auth?.id
+                                );
+                                return (
+                            <Link
+                                className={`card proj-karte ${scope === "alle"
+                                    ? (istMeinProjekt ? "proj-karte-zugriff" : "proj-karte-fremd")
+                                    : ""}`}
+                                to={`/projectdetails/${project.id}`}
+                            >
                                     <div className="card-body">
                                         <div className="d-flex justify-content-between align-items-start gap-2">
                                             <h3 className="proj-titel">{project.titel}</h3>
                                             <ProjektStatusBadge status={project.status} className="flex-shrink-0" />
                                         </div>
+
+                                        {scope === "alle" && (
+                                            <span className={istMeinProjekt
+                                                ? "proj-zugriff proj-zugriff-gruen"
+                                                : "proj-zugriff proj-zugriff-rot"}>
+                                                {istMeinProjekt ? "Meine Projekte" : "Fremdes Projekt"}
+                                            </span>
+                                        )}
 
                                         {project.alsCoBetreuung && (
                                             <span className="proj-co">Co-Betreuung</span>
@@ -274,6 +294,8 @@ function Projects({ scope = "alle" }) {
                                         </div>
                                     </div>
                                 </Link>
+                                );
+                            })()}
                             </div>
                         ))}
                     </div>

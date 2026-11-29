@@ -367,7 +367,7 @@ function ProjectDetails() {
         }
     };
 
-    // Projekt loeschen (nur Ersteller:in). Mitteilungen und Abgaben werden mitgeloescht.
+    // Mitteilungen und Abgaben werden mitgeloescht.
     const projektLoeschen = async () => {
         const frage = `Möchten Sie das Projekt „${projekt.titel}“ wirklich löschen?\n\n`
             + "Mitteilungen und Abgaben des Projekts werden ebenfalls gelöscht. "
@@ -568,10 +568,6 @@ function ProjectDetails() {
                     </div>
                 </section>
 
-                {/* Betreuung: Grund einer Ablehnung (fuer das Team), spaeter auch Co-Betreuung und Uebergabe.
-                    Die Komponente entscheidet selbst, was die angemeldete Person sehen darf. */}
-                <ProjektBetreuung projekt={projekt} projektId={id} istTeam={darfBearbeiten} />
-
                 {istErsteller && projekt.betreuer && projekt.status === "OFFEN" && (
                     <section className="card mb-4">
                         <div className="card-body d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
@@ -596,51 +592,9 @@ function ProjectDetails() {
                     </section>
                 )}
 
-                {(darfProjektLoeschen || darfLoeschanfrageSenden) && (
-                    <section className="card mb-4">
-                        <div className="card-body d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-                            <div>
-                                <h2 className="h5 mb-1">Projekt löschen</h2>
-                                <p className="text-muted mb-0">
-                                    {betreuungAktiv
-                                        ? "Nur die Betreuung (Betreuer:in oder Co-Betreuung) kann das Projekt löschen. Das Team kann eine Löschanfrage senden."
-                                        : "Solange das Projekt keine aktive Betreuung hat (z. B. offen oder abgelehnt), kann das Team es selbst löschen."}
-                                </p>
-                                {loeschFehler && <div className="alert alert-danger py-2 mt-2 mb-0">{loeschFehler}</div>}
-                                {loeschanfrageFehler && (
-                                    <div className="alert alert-danger py-2 mt-2 mb-0">{loeschanfrageFehler}</div>
-                                )}
-                                {loeschanfrageGesendet && (
-                                    <div className="alert alert-success py-2 mt-2 mb-0">
-                                        Die Löschanfrage wurde an die Betreuung gesendet.
-                                    </div>
-                                )}
-                            </div>
-                            <div className="d-flex flex-column flex-sm-row gap-2">
-                                {darfLoeschanfrageSenden && !loeschanfrageGesendet && (
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline-primary"
-                                        onClick={loeschanfrageSenden}
-                                        disabled={loeschanfrageLaedt}
-                                    >
-                                        {loeschanfrageLaedt ? "Wird gesendet..." : "Löschanfrage senden"}
-                                    </button>
-                                )}
-                                {darfProjektLoeschen && (
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline-danger"
-                                        onClick={projektLoeschen}
-                                        disabled={wirdGeloescht}
-                                    >
-                                        {wirdGeloescht ? "Wird gelöscht..." : "Projekt löschen"}
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    </section>
-                )}
+                {/* Betreuung: Grund einer Ablehnung (fuer das Team), spaeter auch Co-Betreuung und Uebergabe.
+                    Die Komponente entscheidet selbst, was die angemeldete Person sehen darf. */}
+                <ProjektBetreuung projekt={projekt} projektId={id} istTeam={darfBearbeiten} />
 
                 {/* Reiter nur fuer Personen mit Zugriff (Team und Betreuung) */}
                 {zeigeReiter && (
@@ -677,7 +631,7 @@ function ProjectDetails() {
                                 title="Zahl = Abgaben, bei denen Sie gerade etwas tun müssen"
                             >
                                 Abgaben
-                                {offeneAbgaben > 0 && <span className="pd-reiter-zahl">{offeneAbgaben} offen</span>}
+                                <span className="pd-reiter-zahl">{offeneAbgaben} offen</span>
                             </button>
                         )}
                     </div>
@@ -1096,7 +1050,7 @@ function ProjectDetails() {
 
                     {/* Rechte Spalte */}
                     <div className="col-lg-4 d-flex flex-column gap-4">
-                        {darfBearbeiten && (
+                        {(darfBearbeiten || istBetreuer) && (
                             <>
                                 <div className="card">
                                     <div className="card-body">
@@ -1122,124 +1076,163 @@ function ProjectDetails() {
                                             <dd>{projekt.gruppenanzahl != null ? `${projekt.gruppenanzahl} Personen` : "–"}</dd>
                                         </dl>
 
-                                    </div>
-                                </div>
-
-                                <div className="card">
-                                    <div className="card-body">
-                                        <div className="d-flex justify-content-between align-items-center mb-3">
-                                            <h5 className="pd-abschnitt mb-0">Team</h5>
-
-                                            {projekt.gruppenanzahl != null && (
-                                                <span className={`badge ${maxErreicht ? "bg-secondary" : "bg-primary"}`}>
-                                                    {aktuelleGroesse} / {projekt.gruppenanzahl}
-                                                </span>
-                                            )}
-                                        </div>
-
-                                        <div className="pd-person">
-                                            <span className="pd-avatar">
-                                                {initialen(projekt.student?.vorname, projekt.student?.name)}
-                                            </span>
-                                            <div>
-                                                <div className="pd-person-name">
-                                                    {projekt.student
-                                                        ? `${projekt.student.vorname} ${projekt.student.name}`
-                                                        : "–"}
-                                                </div>
-                                                <div className="pd-person-rolle">Ersteller:in</div>
-                                            </div>
-                                        </div>
-
-                                        <div className="pd-person">
-                                            <span className={`pd-avatar ${betreuerAnzeigen ? "pd-avatar-betreuer" : "pd-avatar-leer"}`}>
-                                                {betreuerAnzeigen
-                                                    ? initialen(projekt.betreuer.vorname, projekt.betreuer.name)
-                                                    : "?"}
-                                            </span>
-                                            <div>
-                                                <div className="pd-person-name">
-                                                    {betreuerAnzeigen
-                                                        ? `${projekt.betreuer.vorname} ${projekt.betreuer.name}`
-                                                        : "Noch nicht zugewiesen"}
-                                                </div>
-                                                <div className="pd-person-rolle">Betreuer:in</div>
-                                            </div>
-                                        </div>
-
-                                        {mitglieder.map((m) => (
-                                            <div className="pd-person" key={m.studentId}>
-                                                <span className="pd-avatar">{initialen(m.vorname, m.name)}</span>
-                                                <div className="flex-grow-1">
-                                                    <div className="pd-person-name">{m.vorname} {m.name}</div>
-                                                    <div className="pd-person-rolle">Teammitglied</div>
-                                                </div>
-
-                                                {istErsteller && (
+                                        {darfLoeschanfrageSenden && (
+                                            <div className="mt-3 pt-3 border-top">
+                                                <p className="text-muted mb-2">
+                                                    Nur die Betreuung (Betreuer:in oder Co-Betreuung) kann das Projekt löschen.
+                                                </p>
+                                                {loeschanfrageFehler && (
+                                                    <div className="alert alert-danger py-2">{loeschanfrageFehler}</div>
+                                                )}
+                                                {loeschanfrageGesendet ? (
+                                                    <div className="alert alert-success py-2 mb-0">
+                                                        Die Löschanfrage wurde an die Betreuung gesendet.
+                                                    </div>
+                                                ) : (
                                                     <button
-                                                        className="btn btn-sm btn-outline-danger"
-                                                        onClick={() => handleEntfernen(m.studentId)}
-                                                        title="Aus dem Team entfernen"
+                                                        type="button"
+                                                        className="btn btn-outline-primary w-100"
+                                                        onClick={loeschanfrageSenden}
+                                                        disabled={loeschanfrageLaedt}
                                                     >
-                                                        ✕
+                                                        {loeschanfrageLaedt ? "Wird gesendet..." : "Löschanfrage senden"}
                                                     </button>
                                                 )}
                                             </div>
-                                        ))}
-
-                                        {mitglieder.length === 0 && (
-                                            <p className="text-muted small mt-2 mb-0">Noch keine weiteren Teammitglieder.</p>
                                         )}
-
-                                        {istErsteller && (
+                                        {darfProjektLoeschen && (
                                             <div className="mt-3 pt-3 border-top">
-                                                {mitgliedFehler && (
-                                                    <div className="alert alert-danger py-2">{mitgliedFehler}</div>
-                                                )}
-
-                                                {maxErreicht ? (
-                                                    <p className="text-muted small mb-0">
-                                                        Maximale Gruppengröße erreicht ({aktuelleGroesse}/{projekt.gruppenanzahl}).
-                                                    </p>
-                                                ) : (
-                                                    <>
-                                                        <label className="form-label" htmlFor="pd-team-suche">
-                                                            Studierende hinzufügen
-                                                        </label>
-                                                        <input
-                                                            id="pd-team-suche"
-                                                            type="text"
-                                                            className="form-control mb-2"
-                                                            placeholder="Name suchen..."
-                                                            value={suche}
-                                                            onChange={(e) => setSuche(e.target.value)}
-                                                        />
-
-                                                        {gefilterteStudenten.length > 0 && (
-                                                            <ul className="list-group">
-                                                                {gefilterteStudenten.map((s) => (
-                                                                    <li
-                                                                        className="list-group-item d-flex justify-content-between align-items-center"
-                                                                        key={s.id}
-                                                                    >
-                                                                        {s.vorname} {s.name}
-
-                                                                        <button
-                                                                            className="btn btn-sm btn-outline-primary"
-                                                                            onClick={() => handleHinzufuegen(s.id)}
-                                                                        >
-                                                                            + Hinzufügen
-                                                                        </button>
-                                                                    </li>
-                                                                ))}
-                                                            </ul>
-                                                        )}
-                                                    </>
-                                                )}
+                                                {loeschFehler && <div className="alert alert-danger py-2">{loeschFehler}</div>}
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-sm btn-outline-danger w-100"
+                                                    onClick={projektLoeschen}
+                                                    disabled={wirdGeloescht}
+                                                >
+                                                    {wirdGeloescht ? "Wird gelöscht..." : "Projekt löschen"}
+                                                </button>
                                             </div>
                                         )}
                                     </div>
                                 </div>
+
+                                {darfBearbeiten && (
+                                    <div className="card">
+                                        <div className="card-body">
+                                            <div className="d-flex justify-content-between align-items-center mb-3">
+                                                <h5 className="pd-abschnitt mb-0">Team</h5>
+
+                                                {projekt.gruppenanzahl != null && (
+                                                    <span className={`badge ${maxErreicht ? "bg-secondary" : "bg-primary"}`}>
+                                                        {aktuelleGroesse} / {projekt.gruppenanzahl}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <div className="pd-person">
+                                                <span className="pd-avatar">
+                                                    {initialen(projekt.student?.vorname, projekt.student?.name)}
+                                                </span>
+                                                <div>
+                                                    <div className="pd-person-name">
+                                                        {projekt.student
+                                                            ? `${projekt.student.vorname} ${projekt.student.name}`
+                                                            : "–"}
+                                                    </div>
+                                                    <div className="pd-person-rolle">Ersteller:in</div>
+                                                </div>
+                                            </div>
+
+                                            <div className="pd-person">
+                                                <span className={`pd-avatar ${betreuerAnzeigen ? "pd-avatar-betreuer" : "pd-avatar-leer"}`}>
+                                                    {betreuerAnzeigen
+                                                        ? initialen(projekt.betreuer.vorname, projekt.betreuer.name)
+                                                        : "?"}
+                                                </span>
+                                                <div>
+                                                    <div className="pd-person-name">
+                                                        {betreuerAnzeigen
+                                                            ? `${projekt.betreuer.vorname} ${projekt.betreuer.name}`
+                                                            : "Noch nicht zugewiesen"}
+                                                    </div>
+                                                    <div className="pd-person-rolle">Betreuer:in</div>
+                                                </div>
+                                            </div>
+
+                                            {mitglieder.map((m) => (
+                                                <div className="pd-person" key={m.studentId}>
+                                                    <span className="pd-avatar">{initialen(m.vorname, m.name)}</span>
+                                                    <div className="flex-grow-1">
+                                                        <div className="pd-person-name">{m.vorname} {m.name}</div>
+                                                        <div className="pd-person-rolle">Teammitglied</div>
+                                                    </div>
+
+                                                    {istErsteller && (
+                                                        <button
+                                                            className="btn btn-sm btn-outline-danger"
+                                                            onClick={() => handleEntfernen(m.studentId)}
+                                                            title="Aus dem Team entfernen"
+                                                        >
+                                                            ✕
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            ))}
+
+                                            {mitglieder.length === 0 && (
+                                                <p className="text-muted small mt-2 mb-0">Noch keine weiteren Teammitglieder.</p>
+                                            )}
+
+                                            {istErsteller && (
+                                                <div className="mt-3 pt-3 border-top">
+                                                    {mitgliedFehler && (
+                                                        <div className="alert alert-danger py-2">{mitgliedFehler}</div>
+                                                    )}
+
+                                                    {maxErreicht ? (
+                                                        <p className="text-muted small mb-0">
+                                                            Maximale Gruppengröße erreicht ({aktuelleGroesse}/{projekt.gruppenanzahl}).
+                                                        </p>
+                                                    ) : (
+                                                        <>
+                                                            <label className="form-label" htmlFor="pd-team-suche">
+                                                                Studierende hinzufügen
+                                                            </label>
+                                                            <input
+                                                                id="pd-team-suche"
+                                                                type="text"
+                                                                className="form-control mb-2"
+                                                                placeholder="Name suchen..."
+                                                                value={suche}
+                                                                onChange={(e) => setSuche(e.target.value)}
+                                                            />
+
+                                                            {gefilterteStudenten.length > 0 && (
+                                                                <ul className="list-group">
+                                                                    {gefilterteStudenten.map((s) => (
+                                                                        <li
+                                                                            className="list-group-item d-flex justify-content-between align-items-center"
+                                                                            key={s.id}
+                                                                        >
+                                                                            {s.vorname} {s.name}
+
+                                                                            <button
+                                                                                className="btn btn-sm btn-outline-primary"
+                                                                                onClick={() => handleHinzufuegen(s.id)}
+                                                                            >
+                                                                                + Hinzufügen
+                                                                            </button>
+                                                                        </li>
+                                                                    ))}
+                                                                </ul>
+                                                            )}
+                                                        </>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
                             </>
                         )}
                     </div>

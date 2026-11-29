@@ -8,6 +8,8 @@ import com.sophub.service.EmailService;
 import com.sophub.service.ProjektKiService;
 import com.sophub.service.ProjektService;
 import com.sophub.service.MitgliedschaftService;
+import com.sophub.repository.BetreuungsEinladungRepository;
+import com.sophub.repository.UserRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -23,12 +25,18 @@ public class ProjektController {
     private final ProjektService projektService;
     private final ProjektKiService projektKiService;
     private final MitgliedschaftService mitgliedschaftService;
+    private final BetreuungsEinladungRepository betreuungsEinladungRepository;
+    private final UserRepository userRepository;
 
     public ProjektController(ProjektService projektService, ProjektKiService projektKiService,
-                             MitgliedschaftService mitgliedschaftService) {
+                             MitgliedschaftService mitgliedschaftService,
+                             BetreuungsEinladungRepository betreuungsEinladungRepository,
+                             UserRepository userRepository) {
         this.projektService = projektService;
         this.projektKiService = projektKiService;
         this.mitgliedschaftService = mitgliedschaftService;
+        this.betreuungsEinladungRepository = betreuungsEinladungRepository;
+        this.userRepository = userRepository;
     }
 
     @GetMapping
@@ -42,8 +50,20 @@ public class ProjektController {
     }
 
     @GetMapping("/alle")
-    public ResponseEntity<List<Projekt>> alle() {
-        return ResponseEntity.ok(projektService.alleProjeKte());
+    public ResponseEntity<List<Projekt>> alle(Authentication authentication) {
+        List<Projekt> liste = projektService.alleProjeKte();
+        if (authentication != null) {
+            Long userId = userRepository.findByBenutzername(authentication.getName()).map(User::getId).orElse(null);
+            for (Projekt projekt : liste) {
+                boolean zugriff = mitgliedschaftService.istErsteller(projekt.getId(), authentication.getName())
+                        || mitgliedschaftService.istTeammitglied(projekt.getId(), authentication.getName())
+                        || (projekt.getBetreuer() != null
+                            && authentication.getName().equals(projekt.getBetreuer().getBenutzername()))
+                        || betreuungsEinladungRepository.istCoBetreuer(projekt.getId(), userId);
+                projekt.setZugangsberechtigt(zugriff);
+            }
+        }
+        return ResponseEntity.ok(liste);
     }
 
     @GetMapping("/{id}")

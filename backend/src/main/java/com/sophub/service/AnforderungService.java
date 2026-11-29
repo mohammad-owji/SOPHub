@@ -163,6 +163,9 @@ public class AnforderungService {
         if (DokumentAnforderung.AKZEPTIERT.equals(anforderung.getStatus())) {
             throw new IllegalArgumentException("Dieses Dokument wurde bereits akzeptiert.");
         }
+        if (DokumentAnforderung.EINGEREICHT.equals(anforderung.getStatus())) {
+            throw new IllegalArgumentException("Das Dokument wurde bereits eingereicht und wartet auf die Prüfung.");
+        }
         if (datei == null || datei.isEmpty()) {
             throw new IllegalArgumentException("Bitte wählen Sie eine Datei aus.");
         }
@@ -203,7 +206,8 @@ public class AnforderungService {
 
     /** Betreuung prueft die eingereichte Fassung: OK (akzeptiert) oder Ueberarbeiten (mit Begruendung). */
     @Transactional
-    public void pruefen(Long projektId, Long anforderungId, String benutzername, String ergebnis, String kommentar) {
+    public void pruefen(Long projektId, Long anforderungId, String benutzername, String ergebnis, String kommentar,
+                        String frist) {
         Zugang zugang = pruefeZugang(projektId, benutzername);
         if (!zugang.istBetreuer()) {
             throw new AccessDeniedException("Nur die Betreuung kann Dokumente prüfen.");
@@ -221,6 +225,12 @@ public class AnforderungService {
         String text = pruefeOptionalenText(kommentar);
         if (ueberarbeiten && text == null) {
             throw new IllegalArgumentException("Bitte beschreiben Sie, was überarbeitet werden soll.");
+        }
+        if (ueberarbeiten) {
+            if (frist == null || frist.isBlank()) {
+                throw new IllegalArgumentException("Bitte setzen Sie ein neues Abgabedatum.");
+            }
+            anforderung.setFrist(leseFrist(frist));
         }
 
         String neuerStatus = ok ? DokumentAnforderung.AKZEPTIERT : DokumentAnforderung.UEBERARBEITEN;
@@ -243,6 +253,7 @@ public class AnforderungService {
                     + (text != null ? "\n\nAnmerkung: " + text : "")
                 : vollerName(zugang.user()) + " bittet im Projekt \"" + projektTitel + "\" um eine Überarbeitung des Dokuments \""
                     + anforderung.getTitel() + "\".\n\nWas geändert werden soll:\n" + text
+                    + "\n\nNeue Abgabefrist: " + anforderung.getFrist().format(DATUM)
                     + "\n\nBitte laden Sie danach eine neue Fassung im Reiter \"Abgaben\" hoch.";
         String betreff = ok ? "Dokument akzeptiert: " + anforderung.getTitel()
                 : "Bitte überarbeiten: " + anforderung.getTitel();
