@@ -25,8 +25,6 @@ async function antwortLesen(response) {
 export const ABLEHNUNGS_GRUENDE = [
     { wert: "KEINE_KAPAZITAET", text: "Keine freie Betreuungskapazität in diesem Semester" },
     { wert: "FACHGEBIET", text: "Das Thema passt nicht zu meinem Fachgebiet" },
-    { wert: "UMFANG", text: "Der Umfang passt nicht zur Projektart oder Gruppengröße" },
-    { wert: "UNKLAR", text: "Die Projektbeschreibung ist noch zu unklar" },
     { wert: "SONSTIGES", text: "Sonstiger Grund" },
 ];
 

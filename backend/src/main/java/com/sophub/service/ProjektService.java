@@ -1,8 +1,10 @@
 package com.sophub.service;
 
+import com.sophub.model.BetreuungsEinladung;
 import com.sophub.model.Projekt;
 import com.sophub.model.ProjektMitglied;
 import com.sophub.model.User;
+import com.sophub.repository.BetreuungsEinladungRepository;
 import com.sophub.repository.DokumentRepository;
 import com.sophub.repository.ProjektMitgliedRepository;
 import com.sophub.repository.ProjektRepository;
@@ -35,8 +37,6 @@ public class ProjektService {
     static {
         ABLEHNUNGS_GRUENDE.put("KEINE_KAPAZITAET", "Keine freie Betreuungskapazität in diesem Semester");
         ABLEHNUNGS_GRUENDE.put("FACHGEBIET", "Das Thema passt nicht zu meinem Fachgebiet");
-        ABLEHNUNGS_GRUENDE.put("UMFANG", "Der Umfang passt nicht zur Projektart oder Gruppengröße");
-        ABLEHNUNGS_GRUENDE.put("UNKLAR", "Die Projektbeschreibung ist noch zu unklar");
         ABLEHNUNGS_GRUENDE.put("SONSTIGES", "Sonstiger Grund");
     }
     private static final int MAX_LAENGE_KOMMENTAR = 1000;
@@ -49,13 +49,15 @@ public class ProjektService {
     private final AIService aiService;
     private final AnonymizerService anonymizerService;
     private final BetreuerService betreuerService;
+    private final BetreuungsEinladungRepository betreuungsEinladungRepository;
 
     public ProjektService(ProjektRepository projektRepository,
                           ProjektMitgliedRepository projektMitgliedRepository,
                           DokumentRepository dokumentRepository,
                           UserRepository userRepository,
                           EmailService emailService, AIService aiService,
-                          AnonymizerService anonymizerService, BetreuerService betreuerService) {
+                          AnonymizerService anonymizerService, BetreuerService betreuerService,
+                          BetreuungsEinladungRepository betreuungsEinladungRepository) {
         this.projektRepository = projektRepository;
         this.projektMitgliedRepository = projektMitgliedRepository;
         this.dokumentRepository = dokumentRepository;
@@ -64,6 +66,7 @@ public class ProjektService {
         this.aiService = aiService;
         this.anonymizerService = anonymizerService;
         this.betreuerService = betreuerService;
+        this.betreuungsEinladungRepository = betreuungsEinladungRepository;
     }
 
     public List<Projekt> alleProjeKte() {
@@ -377,6 +380,11 @@ public class ProjektService {
      * Projekt loeschen (von Dalia). Vorher werden Teammitglieder und Tags entfernt und die
      * Dokumente vom Projekt getrennt, damit keine Fremdschluessel-Fehler entstehen.
      * Mitteilungen und Abgaben loescht die Datenbank automatisch mit (ON DELETE CASCADE).
+     * <ul>
+     *     <li>Aktive Betreuung (Projekt ANGENOMMEN oder ABGESCHLOSSEN): nur Betreuer:in oder Co-Betreuung.</li>
+     *     <li>Sonst (ENTWURF, OFFEN, ABGELEHNT): das Team selbst. Eine Professorin, die nur angefragt ist
+     *     oder abgelehnt hat, betreut das Projekt (noch) nicht.</li>
+     * </ul>
      */
     @Transactional
     public void loeschen(Long id, String benutzername) {
@@ -385,12 +393,13 @@ public class ProjektService {
 
         User benutzer = userRepository.findByBenutzername(benutzername)
                 .orElseThrow(() -> new NoSuchElementException("Benutzer nicht gefunden."));
-        if (projekt.getBetreuer() != null) {
-            if (!projekt.getBetreuer().getId().equals(benutzer.getId())) {
-                throw new AccessDeniedException("Nur der zugewiesene Betreuer kann das Projekt löschen.");
+        if (betreuungAktiv(projekt)) {
+            // Betreuer:in oder angenommene Co-Betreuung (gleiche Rechte)
+            if (!istBetreuung(projekt, benutzer)) {
+                throw new AccessDeniedException("Nur die Betreuung (Betreuer:in oder Co-Betreuung) kann das Projekt löschen.");
             }
         } else if (!istTeammitglied(projekt, benutzer)) {
-            throw new AccessDeniedException("Nur Projekt-Ersteller und Teammitglieder können das Projekt löschen.");
+            throw new AccessDeniedException("Solange keine aktive Betreuung besteht, können nur Projekt-Ersteller und Teammitglieder das Projekt löschen.");
         }
 
         projektMitgliedRepository.deleteByProjektId(id);
@@ -403,8 +412,8 @@ public class ProjektService {
     public void loeschanfrageSenden(Long id, String benutzername) {
         Projekt projekt = projektRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Projekt nicht gefunden."));
-        if (projekt.getBetreuer() == null) {
-            throw new IllegalStateException("Dem Projekt ist kein Betreuer zugewiesen.");
+        if (!betreuungAktiv(projekt)) {
+            throw new IllegalStateException("Das Projekt hat keine aktive Betreuung. Das Team kann es selbst löschen.");
         }
 
         User anfragender = userRepository.findByBenutzername(benutzername)
@@ -413,7 +422,38 @@ public class ProjektService {
             throw new AccessDeniedException("Nur Projekt-Ersteller und Teammitglieder können eine Löschanfrage senden.");
         }
 
+        // Die Anfrage geht an die Betreuer:in und an alle angenommenen Co-Betreuungen
         emailService.sendeProjektLoeschanfrageEmail(projekt.getBetreuer(), anfragender, projekt);
+        for (BetreuungsEinladung co : betreuungsEinladungRepository.findByProjektIdAndArtAndStatus(
+                projekt.getId(), BetreuungsEinladung.ART_CO_BETREUUNG, BetreuungsEinladung.ANGENOMMEN)) {
+            if (co.getEingeladener() != null) {
+                emailService.sendeProjektLoeschanfrageEmail(co.getEingeladener(), anfragender, projekt);
+            }
+        }
+    }
+
+    /**
+     * Gehoert die Person zur Betreuung des Projekts (Betreuer:in oder angenommene Co-Betreuung)?
+     * Wird z.B. vom ProjektController genutzt, damit die Co-Betreuung dieselbe Projektansicht bekommt.
+     */
+    public boolean istBetreuung(Long projektId, String benutzername) {
+        Projekt projekt = projektRepository.findById(projektId).orElse(null);
+        User benutzer = userRepository.findByBenutzername(benutzername).orElse(null);
+        return projekt != null && benutzer != null && istBetreuung(projekt, benutzer);
+    }
+
+    // Die Betreuung ist erst nach der Annahme aktiv (dieselbe Regel wie bei Mitteilungen, Abgaben und Chat)
+    private boolean betreuungAktiv(Projekt projekt) {
+        String status = projekt.getStatus() == null ? "" : projekt.getStatus();
+        return projekt.getBetreuer() != null
+                && (STATUS_ANGENOMMEN.equalsIgnoreCase(status) || STATUS_ABGESCHLOSSEN.equalsIgnoreCase(status));
+    }
+
+    private boolean istBetreuung(Projekt projekt, User benutzer) {
+        if (projekt.getBetreuer() != null && projekt.getBetreuer().getId().equals(benutzer.getId())) {
+            return true;
+        }
+        return betreuungsEinladungRepository.istCoBetreuer(projekt.getId(), benutzer.getId());
     }
 
     private boolean istTeammitglied(Projekt projekt, User benutzer) {

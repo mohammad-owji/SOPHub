@@ -53,9 +53,9 @@ public class ProjektController {
 
         boolean owner = mitgliedschaftService.istErsteller(id, authentication.getName());
         boolean teammitglied = mitgliedschaftService.istTeammitglied(id, authentication.getName());
-        boolean eingeladenerBetreuer = projekt.getBetreuer() != null
-            && authentication.getName().equals(projekt.getBetreuer().getBenutzername());
-        if (owner || teammitglied || eingeladenerBetreuer) return ResponseEntity.ok(projekt);
+        // Betreuer:in oder Co-Betreuung (gleiche Rechte)
+        boolean betreuung = projektService.istBetreuung(id, authentication.getName());
+        if (owner || teammitglied || betreuung) return ResponseEntity.ok(projekt);
         return ResponseEntity.ok(oeffentlicheAnsicht(projekt));
         }
 
@@ -66,8 +66,8 @@ public class ProjektController {
 
         boolean owner = mitgliedschaftService.istErsteller(id, authentication.getName());
         boolean teammitglied = mitgliedschaftService.istTeammitglied(id, authentication.getName());
-        boolean betreuer = projekt.getBetreuer() != null
-                && authentication.getName().equals(projekt.getBetreuer().getBenutzername());
+        // Betreuer:in oder angenommene Co-Betreuung: beide bekommen die volle Projektansicht
+        boolean betreuer = projektService.istBetreuung(id, authentication.getName());
         if (!owner && !teammitglied && !betreuer) {
             return ResponseEntity.ok(oeffentlicheAnsicht(projekt));
         }

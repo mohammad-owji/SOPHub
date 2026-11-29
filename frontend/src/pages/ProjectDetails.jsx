@@ -152,11 +152,18 @@ function ProjectDetails() {
     const [loeschanfrageFehler, setLoeschanfrageFehler] = useState("");
     const [loeschanfrageGesendet, setLoeschanfrageGesendet] = useState(false);
 
-    // Reiter: "uebersicht", "abgaben", "mitteilungen" oder "chat"
-    // (?reiter=abgaben bzw. ?reiter=mitteilungen oeffnet direkt den Reiter, z.B. aus einer E-Mail)
+    // Reiter: "uebersicht", "kommunikation" (Mitteilungen + Chat) oder "abgaben".
+    // ?reiter=abgaben, ?reiter=mitteilungen oder ?reiter=chat oeffnet direkt den passenden Reiter
+    // (z.B. aus einer E-Mail). Die alten Adressen funktionieren also weiter.
+    const reiterAusAdresse = searchParams.get("reiter");
     const [reiter, setReiter] = useState(
-        ["abgaben", "mitteilungen", "chat"].includes(searchParams.get("reiter"))
-            ? searchParams.get("reiter") : "uebersicht"
+        reiterAusAdresse === "abgaben"
+            ? "abgaben"
+            : ["mitteilungen", "chat", "kommunikation"].includes(reiterAusAdresse) ? "kommunikation" : "uebersicht"
+    );
+    // Umschalter im Reiter "Kommunikation": "mitteilungen" oder "chat"
+    const [kommunikationAnsicht, setKommunikationAnsicht] = useState(
+        reiterAusAdresse === "chat" ? "chat" : "mitteilungen"
     );
     const [mitteilungZugriff, setMitteilungZugriff] = useState(false);
     const [mitteilungAnzahl, setMitteilungAnzahl] = useState(0);
@@ -252,8 +259,11 @@ function ProjectDetails() {
     const betreuerZugewiesen = Boolean(projekt?.betreuer);
     const betreuerKannGeaendertWerden = projekt?.status === "ABGELEHNT";
     const betreuerAnzeigen = betreuerZugewiesen && !betreuerKannGeaendertWerden;
-    const darfProjektLoeschen = istBetreuer || (!betreuerZugewiesen && darfBearbeiten);
-    const darfLoeschanfrageSenden = betreuerZugewiesen && darfBearbeiten;
+    // Die Betreuung ist erst nach der Annahme aktiv. Vorher (offen, abgelehnt) loescht das Team selbst.
+    const betreuungAktiv = betreuerZugewiesen
+        && ["ANGENOMMEN", "ABGESCHLOSSEN"].includes((projekt?.status || "").toUpperCase());
+    const darfProjektLoeschen = betreuungAktiv ? istBetreuer : darfBearbeiten;
+    const darfLoeschanfrageSenden = betreuungAktiv && darfBearbeiten;
     const aktuelleGroesse = 1 + mitglieder.length;
     const maxErreicht = projekt?.gruppenanzahl != null && aktuelleGroesse >= projekt.gruppenanzahl;
 
@@ -495,12 +505,17 @@ function ProjectDetails() {
     const hatKiStichwoerter = kategorienEintraege.length > 0 || projekt.tags?.length > 0;
 
     // Welcher Reiter ist wirklich sichtbar? Ohne Zugriff auf einen Reiter bleibt es bei der Uebersicht.
-    const zeigeReiter = mitteilungZugriff || anforderungZugriff || chatZugriff;
+    const kommunikationZugriff = mitteilungZugriff || chatZugriff;
+    const zeigeReiter = kommunikationZugriff || anforderungZugriff;
     const aktiverReiter =
-        (reiter === "abgaben" && anforderungZugriff) || (reiter === "mitteilungen" && mitteilungZugriff)
-            || (reiter === "chat" && chatZugriff)
+        (reiter === "abgaben" && anforderungZugriff) || (reiter === "kommunikation" && kommunikationZugriff)
             ? reiter
             : "uebersicht";
+    // Im Reiter "Kommunikation": Gibt es nur eine der beiden Funktionen, wird diese gezeigt
+    const aktiveKommunikation =
+        kommunikationAnsicht === "chat"
+            ? (chatZugriff ? "chat" : "mitteilungen")
+            : (mitteilungZugriff ? "mitteilungen" : "chat");
 
     return (
         <div>
@@ -587,9 +602,9 @@ function ProjectDetails() {
                             <div>
                                 <h2 className="h5 mb-1">Projekt löschen</h2>
                                 <p className="text-muted mb-0">
-                                    {betreuerZugewiesen
-                                        ? "Bei zugewiesenem Betreuer kann nur dieser das Projekt löschen."
-                                        : "Da kein Betreuer zugewiesen ist, kann das Team das Projekt selbst löschen."}
+                                    {betreuungAktiv
+                                        ? "Nur die Betreuung (Betreuer:in oder Co-Betreuung) kann das Projekt löschen. Das Team kann eine Löschanfrage senden."
+                                        : "Solange das Projekt keine aktive Betreuung hat (z. B. offen oder abgelehnt), kann das Team es selbst löschen."}
                                 </p>
                                 {loeschFehler && <div className="alert alert-danger py-2 mt-2 mb-0">{loeschFehler}</div>}
                                 {loeschanfrageFehler && (
@@ -597,7 +612,7 @@ function ProjectDetails() {
                                 )}
                                 {loeschanfrageGesendet && (
                                     <div className="alert alert-success py-2 mt-2 mb-0">
-                                        Die Löschanfrage wurde an den Betreuer gesendet.
+                                        Die Löschanfrage wurde an die Betreuung gesendet.
                                     </div>
                                 )}
                             </div>
@@ -639,15 +654,17 @@ function ProjectDetails() {
                         >
                             Übersicht
                         </button>
-                        {chatZugriff && (
+                        {kommunikationZugriff && (
                             <button
                                 type="button"
                                 role="tab"
-                                aria-selected={aktiverReiter === "chat"}
-                                className={`pd-reiter-knopf ${aktiverReiter === "chat" ? "pd-reiter-aktiv" : ""}`}
-                                onClick={() => setReiter("chat")}
+                                aria-selected={aktiverReiter === "kommunikation"}
+                                className={`pd-reiter-knopf ${aktiverReiter === "kommunikation" ? "pd-reiter-aktiv" : ""}`}
+                                onClick={() => setReiter("kommunikation")}
+                                title="Mitteilungen (wichtig und verbindlich) und Chat (schnelle Absprachen)"
                             >
-                                Chat
+                                Kommunikation
+                                {mitteilungZugriff && <span className="pd-reiter-zahl">{mitteilungAnzahl}</span>}
                             </button>
                         )}
                         {anforderungZugriff && (
@@ -661,18 +678,6 @@ function ProjectDetails() {
                             >
                                 Abgaben
                                 {offeneAbgaben > 0 && <span className="pd-reiter-zahl">{offeneAbgaben} offen</span>}
-                            </button>
-                        )}
-                        {mitteilungZugriff && (
-                            <button
-                                type="button"
-                                role="tab"
-                                aria-selected={aktiverReiter === "mitteilungen"}
-                                className={`pd-reiter-knopf ${aktiverReiter === "mitteilungen" ? "pd-reiter-aktiv" : ""}`}
-                                onClick={() => setReiter("mitteilungen")}
-                            >
-                                Mitteilungen
-                                <span className="pd-reiter-zahl">{mitteilungAnzahl}</span>
                             </button>
                         )}
                     </div>
@@ -691,26 +696,56 @@ function ProjectDetails() {
                     />
                 </div>
 
-                {/* Mitteilungsbrett: ebenso immer geladen, aber nur im Reiter sichtbar */}
-                <div className={aktiverReiter === "mitteilungen" ? "" : "d-none"}>
-                    <ProjektMitteilungen
-                        projektId={id}
-                        istTeam={darfBearbeiten}
-                        onGeladen={(anzahl) => {
-                            setMitteilungZugriff(true);
-                            setMitteilungAnzahl(anzahl);
-                        }}
-                        onKeinZugriff={() => setMitteilungZugriff(false)}
-                    />
-                </div>
+                {/* Kommunikation: Mitteilungen und Chat in einem Reiter mit Umschalter.
+                    Beide Bereiche bleiben immer geladen (fuer die Zahl im Reiter und Live-Nachrichten). */}
+                <div className={aktiverReiter === "kommunikation" ? "" : "d-none"}>
+                    {mitteilungZugriff && chatZugriff && (
+                        <div className="d-flex flex-wrap align-items-center gap-3 mb-3">
+                            <div className="btn-group" role="group" aria-label="Mitteilungen oder Chat anzeigen">
+                                <button
+                                    type="button"
+                                    className={`btn ${aktiveKommunikation === "mitteilungen" ? "btn-primary" : "btn-outline-primary"}`}
+                                    aria-pressed={aktiveKommunikation === "mitteilungen"}
+                                    onClick={() => setKommunikationAnsicht("mitteilungen")}
+                                >
+                                    Mitteilungen ({mitteilungAnzahl})
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`btn ${aktiveKommunikation === "chat" ? "btn-primary" : "btn-outline-primary"}`}
+                                    aria-pressed={aktiveKommunikation === "chat"}
+                                    onClick={() => setKommunikationAnsicht("chat")}
+                                >
+                                    Chat
+                                </button>
+                            </div>
+                            <small className="text-muted">
+                                {aktiveKommunikation === "mitteilungen"
+                                    ? "Wichtiges und Verbindliches – mit Kategorie und E-Mail-Benachrichtigung."
+                                    : "Schnelle Absprachen zwischen Team und Betreuung."}
+                            </small>
+                        </div>
+                    )}
 
-                {/* Projekt-Chat: ebenso immer geladen (fuer die Reiter-Erkennung und Live-Nachrichten) */}
-                <div className={aktiverReiter === "chat" ? "" : "d-none"}>
-                    <ProjektChat
-                        projektId={id}
-                        onZugriff={() => setChatZugriff(true)}
-                        onKeinZugriff={() => setChatZugriff(false)}
-                    />
+                    <div className={aktiveKommunikation === "mitteilungen" ? "" : "d-none"}>
+                        <ProjektMitteilungen
+                            projektId={id}
+                            istTeam={darfBearbeiten}
+                            onGeladen={(anzahl) => {
+                                setMitteilungZugriff(true);
+                                setMitteilungAnzahl(anzahl);
+                            }}
+                            onKeinZugriff={() => setMitteilungZugriff(false)}
+                        />
+                    </div>
+
+                    <div className={aktiveKommunikation === "chat" ? "" : "d-none"}>
+                        <ProjektChat
+                            projektId={id}
+                            onZugriff={() => setChatZugriff(true)}
+                            onKeinZugriff={() => setChatZugriff(false)}
+                        />
+                    </div>
                 </div>
 
                 <div className={`row g-4 ${aktiverReiter === "uebersicht" ? "" : "d-none"}`}>
@@ -1087,20 +1122,6 @@ function ProjectDetails() {
                                             <dd>{projekt.gruppenanzahl != null ? `${projekt.gruppenanzahl} Personen` : "–"}</dd>
                                         </dl>
 
-                                        {/* Nur die Ersteller:in darf das Projekt loeschen (prueft auch das Backend) */}
-                                        {istErsteller && (
-                                            <div className="mt-3 pt-3 border-top">
-                                                {loeschFehler && <div className="alert alert-danger py-2">{loeschFehler}</div>}
-                                                <button
-                                                    type="button"
-                                                    className="btn btn-sm btn-outline-danger w-100"
-                                                    onClick={projektLoeschen}
-                                                    disabled={wirdGeloescht}
-                                                >
-                                                    {wirdGeloescht ? "Wird gelöscht..." : "Projekt löschen"}
-                                                </button>
-                                            </div>
-                                        )}
                                     </div>
                                 </div>
 
