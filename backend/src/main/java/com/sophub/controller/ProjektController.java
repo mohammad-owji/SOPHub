@@ -8,6 +8,8 @@ import com.sophub.service.EmailService;
 import com.sophub.service.ProjektKiService;
 import com.sophub.service.ProjektService;
 import com.sophub.service.MitgliedschaftService;
+import com.sophub.repository.BetreuungsEinladungRepository;
+import com.sophub.repository.UserRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -23,12 +25,18 @@ public class ProjektController {
     private final ProjektService projektService;
     private final ProjektKiService projektKiService;
     private final MitgliedschaftService mitgliedschaftService;
+    private final BetreuungsEinladungRepository betreuungsEinladungRepository;
+    private final UserRepository userRepository;
 
     public ProjektController(ProjektService projektService, ProjektKiService projektKiService,
-                             MitgliedschaftService mitgliedschaftService) {
+                             MitgliedschaftService mitgliedschaftService,
+                             BetreuungsEinladungRepository betreuungsEinladungRepository,
+                             UserRepository userRepository) {
         this.projektService = projektService;
         this.projektKiService = projektKiService;
         this.mitgliedschaftService = mitgliedschaftService;
+        this.betreuungsEinladungRepository = betreuungsEinladungRepository;
+        this.userRepository = userRepository;
     }
 
     @GetMapping
@@ -42,8 +50,20 @@ public class ProjektController {
     }
 
     @GetMapping("/alle")
-    public ResponseEntity<List<Projekt>> alle() {
-        return ResponseEntity.ok(projektService.alleProjeKte());
+    public ResponseEntity<List<Projekt>> alle(Authentication authentication) {
+        List<Projekt> liste = projektService.alleProjeKte();
+        if (authentication != null) {
+            Long userId = userRepository.findByBenutzername(authentication.getName()).map(User::getId).orElse(null);
+            for (Projekt projekt : liste) {
+                boolean zugriff = mitgliedschaftService.istErsteller(projekt.getId(), authentication.getName())
+                        || mitgliedschaftService.istTeammitglied(projekt.getId(), authentication.getName())
+                        || (projekt.getBetreuer() != null
+                            && authentication.getName().equals(projekt.getBetreuer().getBenutzername()))
+                        || betreuungsEinladungRepository.istCoBetreuer(projekt.getId(), userId);
+                projekt.setZugangsberechtigt(zugriff);
+            }
+        }
+        return ResponseEntity.ok(liste);
     }
 
     @GetMapping("/{id}")
@@ -53,9 +73,9 @@ public class ProjektController {
 
         boolean owner = mitgliedschaftService.istErsteller(id, authentication.getName());
         boolean teammitglied = mitgliedschaftService.istTeammitglied(id, authentication.getName());
-        boolean eingeladenerBetreuer = projekt.getBetreuer() != null
-            && authentication.getName().equals(projekt.getBetreuer().getBenutzername());
-        if (owner || teammitglied || eingeladenerBetreuer) return ResponseEntity.ok(projekt);
+        // Betreuer:in oder Co-Betreuung (gleiche Rechte)
+        boolean betreuung = projektService.istBetreuung(id, authentication.getName());
+        if (owner || teammitglied || betreuung) return ResponseEntity.ok(projekt);
         return ResponseEntity.ok(oeffentlicheAnsicht(projekt));
         }
 
@@ -66,8 +86,8 @@ public class ProjektController {
 
         boolean owner = mitgliedschaftService.istErsteller(id, authentication.getName());
         boolean teammitglied = mitgliedschaftService.istTeammitglied(id, authentication.getName());
-        boolean betreuer = projekt.getBetreuer() != null
-                && authentication.getName().equals(projekt.getBetreuer().getBenutzername());
+        // Betreuer:in oder angenommene Co-Betreuung: beide bekommen die volle Projektansicht
+        boolean betreuer = projektService.istBetreuung(id, authentication.getName());
         if (!owner && !teammitglied && !betreuer) {
             return ResponseEntity.ok(oeffentlicheAnsicht(projekt));
         }

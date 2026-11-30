@@ -111,3 +111,52 @@
     color: var(--sop-tuerkis-dunkel);
     background: var(--sop-tuerkis-flaeche);
 }
+
+.proj-karte-zugriff {
+    border: 1px solid #86efac !important;
+    box-shadow: inset 4px 0 0 #22c55e, 0 4px 14px rgba(34, 197, 94, 0.08);
+}
+
+.proj-karte-fremd {
+    border: 1px solid #fecaca !important;
+    box-shadow: inset 4px 0 0 #ef4444, 0 4px 14px rgba(239, 68, 68, 0.06);
+}
+
+.proj-karte-zugriff:hover {
+    border-color: #86efac !important;
+    box-shadow: inset 4px 0 0 #16a34a, 0 8px 18px rgba(34, 197, 94, 0.14) !important;
+}
+
+.proj-karte-zugriff:hover .proj-titel {
+    color: #166534;
+}
+
+.proj-karte-fremd:hover {
+    border-color: #fca5a5 !important;
+    box-shadow: inset 4px 0 0 #dc2626, 0 8px 18px rgba(239, 68, 68, 0.12) !important;
+}
+
+.proj-karte-fremd:hover .proj-titel {
+    color: #991b1b;
+}
+
+.proj-zugriff {
+    align-self: flex-start;
+    padding: 0.22rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+.proj-zugriff-gruen {
+    color: #166534;
+    background: #dcfce7;
+    border: 1px solid #bbf7d0;
+}
+
+.proj-zugriff-rot {
+    color: #991b1b;
+    background: #fee2e2;
+    border: 1px solid #fecaca;
+}

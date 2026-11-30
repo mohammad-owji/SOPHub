@@ -196,6 +196,7 @@ public class EmailService {
      * Informiert eine Person aus dem Team, dass die Betreuung die Projektanfrage abgelehnt hat,
      * mit dem ausgewaehlten Grund und der optionalen Erklaerung.
      */
+    @Async
     public void sendeProjektAblehnungEmail(User empfaenger, User betreuer, Projekt projekt) {
         String link = frontendUrl + "/projectdetails/" + projekt.getId();
         String erklaerung = projekt.getAblehnungsKommentar() == null || projekt.getAblehnungsKommentar().isBlank()
@@ -221,6 +222,7 @@ public class EmailService {
      * Einladung zur Co-Betreuung an eine Hochschul-E-Mail. Hat die Person noch kein Konto,
      * steht in der Mail, dass sie sich mit genau dieser Adresse registrieren soll.
      */
+    @Async
     public void sendeCoBetreuungEinladungEmail(String email, User konto, User einladender, Projekt projekt,
                                                String nachricht) {
         String anrede = konto == null ? "" : (textOderLeer(konto.getVorname()) + " " + textOderLeer(konto.getName())).trim();
@@ -244,6 +246,7 @@ public class EmailService {
     }
 
     /** Meldet der einladenden Person, ob die Co-Betreuung angenommen oder abgelehnt wurde. */
+    @Async
     public void sendeCoBetreuungAntwortEmail(User empfaenger, User person, Projekt projekt, boolean angenommen) {
         Map<String, String> werte = Map.of(
                 "empfaengerVorname", textOderStrich(empfaenger.getVorname()),
@@ -258,6 +261,7 @@ public class EmailService {
     }
 
     /** Bittet eine Person, die Betreuung eines Projekts zu uebernehmen (Uebergabe). */
+    @Async
     public void sendeUebergabeAnfrageEmail(String email, User konto, User betreuer, Projekt projekt, String grund) {
         String anrede = konto == null ? "" : (textOderLeer(konto.getVorname()) + " " + textOderLeer(konto.getName())).trim();
         String kontoHinweis = konto != null
@@ -280,6 +284,7 @@ public class EmailService {
     }
 
     /** Meldet der bisherigen Betreuer:in, ob die Uebergabe angenommen oder abgelehnt wurde. */
+    @Async
     public void sendeUebergabeAntwortEmail(User empfaenger, User person, Projekt projekt, boolean angenommen) {
         Map<String, String> werte = Map.of(
                 "empfaengerVorname", textOderStrich(empfaenger.getVorname()),
@@ -298,6 +303,7 @@ public class EmailService {
     }
 
     /** Informiert eine Person aus dem Team ueber den Wechsel der Betreuung. */
+    @Async
     public void sendeUebergabeTeamEmail(User empfaenger, User bisher, User neu, Projekt projekt) {
         Map<String, String> werte = Map.of(
                 "empfaengerVorname", textOderStrich(empfaenger.getVorname()),
@@ -364,9 +370,11 @@ public class EmailService {
             message.setSubject(betreff);
             message.setText(text);
 
+            long start = System.currentTimeMillis();
             mailSender.send(message);
-            log.info("E-Mail ({}) gesendet an {} (eigentlicher Empfaenger: {})",
-                    templatePfad, tatsaechlicherEmpfaenger, empfaenger);
+            log.info("E-Mail ({}) gesendet an {} (eigentlicher Empfaenger: {}) in {} ms [Thread: {}]",
+                    templatePfad, tatsaechlicherEmpfaenger, empfaenger, System.currentTimeMillis() - start,
+                    Thread.currentThread().getName());
         } catch (Exception e) {
             log.error("E-Mail ({}) konnte nicht an {} gesendet werden.", templatePfad, empfaenger, e);
             if (fehlermeldung != null) {
