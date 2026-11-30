@@ -33,7 +33,9 @@ public class AktionsButtonTool implements ChatTool {
                 "Dafür gibt es in SOPhub ein eigenes Werkzeug. Darüber legst du dein Projekt mit "
                         + "Titel, Beschreibung, Betreuung und Team an.",
                 "Projekt erstellen",
-                "/create-project"));
+                // Führt bewusst zur Projektideen-Seite (KI-Ideenfinder): dort kann der Nutzer mit
+                // KI weiterplanen bzw. gespeicherte Blöcke übernehmen und daraus ein Projekt anlegen.
+                "/ideas"));
         AKTIONEN.put("ideenfinder", new Aktion(
                 "KI-Ideenfinder öffnen",
                 "Mit dem KI-Ideenfinder entwickelst du in wenigen Schritten passende Projektideen "
