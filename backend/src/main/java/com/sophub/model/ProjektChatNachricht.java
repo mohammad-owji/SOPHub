@@ -18,6 +18,14 @@ import java.time.LocalDateTime;
 @Table(name = "projekt_chat_nachrichten")
 public class ProjektChatNachricht {
 
+    /**
+     * NACHRICHT = normale Chat-Nachricht (wird links/rechts als Blase angezeigt).
+     * EREIGNIS  = automatische Status-Zeile (Projekt erstellt, Datei hochgeladen, Anfrage
+     *             angenommen ...). Wird im Chat mittig als Zeitleisten-Eintrag angezeigt
+     *             (wie der Verlauf bei GitHub) und kann nicht gelöscht werden.
+     */
+    public enum Typ { NACHRICHT, EREIGNIS }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -35,6 +43,11 @@ public class ProjektChatNachricht {
     @Column(columnDefinition = "TEXT", nullable = false)
     private String text;
 
+    // Normale Nachricht oder automatische Ereignis-/Status-Zeile
+    @Enumerated(EnumType.STRING)
+    @Column(name = "typ", nullable = false, length = 20, columnDefinition = "varchar(20) default 'NACHRICHT'")
+    private Typ typ = Typ.NACHRICHT;
+
     // Soft-Delete: Die Nachricht bleibt im Verlauf stehen, der Inhalt wird aber entfernt
     // und im Frontend als "Nachricht gelöscht" angezeigt (wie bei WhatsApp).
     @Column(name = "geloescht", nullable = false, columnDefinition = "boolean default false")
@@ -46,12 +59,17 @@ public class ProjektChatNachricht {
     @PrePersist
     protected void onCreate() {
         erstelltAm = LocalDateTime.now();
+        if (typ == null) {
+            typ = Typ.NACHRICHT;
+        }
     }
 
     public Long getId() { return id; }
     public Projekt getProjekt() { return projekt; }
     public User getAutor() { return autor; }
     public String getText() { return text; }
+    public Typ getTyp() { return typ == null ? Typ.NACHRICHT : typ; }
+    public boolean isEreignis() { return getTyp() == Typ.EREIGNIS; }
     public boolean isGeloescht() { return geloescht; }
     public LocalDateTime getErstelltAm() { return erstelltAm; }
 
@@ -59,6 +77,7 @@ public class ProjektChatNachricht {
     public void setProjekt(Projekt projekt) { this.projekt = projekt; }
     public void setAutor(User autor) { this.autor = autor; }
     public void setText(String text) { this.text = text; }
+    public void setTyp(Typ typ) { this.typ = typ; }
     public void setGeloescht(boolean geloescht) { this.geloescht = geloescht; }
     public void setErstelltAm(LocalDateTime erstelltAm) { this.erstelltAm = erstelltAm; }
 }

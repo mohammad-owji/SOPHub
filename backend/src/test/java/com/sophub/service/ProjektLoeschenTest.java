@@ -34,6 +34,7 @@ class ProjektLoeschenTest {
     @Mock AIService aiService;
     @Mock AnonymizerService anonymizerService;
     @Mock BetreuerService betreuerService;
+    @Mock ProjektChatService projektChatService;
     @Mock BetreuungsEinladungRepository betreuungsEinladungRepository;
     @InjectMocks ProjektService service;
 

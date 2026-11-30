@@ -43,7 +43,27 @@ function avatarFarbe(person) {
  * Team-Nachrichten stehen links, Betreuung rechts (serverseitig über "seite" bestimmt).
  * Sichtbar für Team und Betreuung; für alle anderen antwortet das Backend mit 403.
  */
-function ProjektChat({ projektId, onZugriff, onKeinZugriff }) {
+// Bis zu welcher Nachricht-id hat die Person diesen Chat zuletzt gelesen?
+// Pro Projekt lokal im Browser gemerkt, damit der "ungelesen"-Zähler Neuladen übersteht.
+const gelesenKey = (projektId) => `pc-gelesen-${projektId}`;
+
+function leseGelesenBis(projektId) {
+    try {
+        return Number(localStorage.getItem(gelesenKey(projektId))) || 0;
+    } catch {
+        return 0;
+    }
+}
+
+function speichereGelesenBis(projektId, id) {
+    try {
+        localStorage.setItem(gelesenKey(projektId), String(id));
+    } catch {
+        /* privater Modus o.ä.: dann gibt es eben keinen gemerkten Stand */
+    }
+}
+
+function ProjektChat({ projektId, istAktiv, onUngelesen, onZugriff, onKeinZugriff }) {
     const [nachrichten, setNachrichten] = useState([]);
     const [laedt, setLaedt] = useState(true);
     const [keinZugriff, setKeinZugriff] = useState(false);
@@ -106,6 +126,26 @@ function ProjektChat({ projektId, onZugriff, onKeinZugriff }) {
     useEffect(() => {
         verlaufEndeRef.current?.scrollIntoView?.({ behavior: "smooth", block: "end" });
     }, [letzteId]);
+
+    // Zähler für ungelesene Nachrichten (für das grüne Abzeichen am Chat-Reiter).
+    // Gezählt werden fremde, echte Nachrichten (keine eigenen, keine Status-Zeilen) mit einer
+    // höheren id als zuletzt gelesen. Ist der Chat gerade offen, gilt alles sofort als gelesen.
+    useEffect(() => {
+        if (!projektId || !onUngelesen) return;
+        const maxId = nachrichten.length ? nachrichten[nachrichten.length - 1].id : 0;
+
+        if (istAktiv) {
+            if (maxId) speichereGelesenBis(projektId, maxId);
+            onUngelesen(0);
+            return;
+        }
+
+        const gelesenBis = leseGelesenBis(projektId);
+        const ungelesen = nachrichten.filter(
+            (n) => n.id > gelesenBis && !n.eigene && !n.ereignis && !n.geloescht
+        ).length;
+        onUngelesen(ungelesen);
+    }, [nachrichten, istAktiv, projektId, onUngelesen]);
 
     if (keinZugriff) return null;
 
@@ -174,6 +214,15 @@ function ProjektChat({ projektId, onZugriff, onKeinZugriff }) {
                         <p className="text-muted mb-0">Noch keine Nachrichten. Schreib die erste.</p>
                     ) : (
                         nachrichten.map((n) => {
+                            // Automatische Status-Zeile (Projekt erstellt, Datei hochgeladen ...):
+                            // mittig als Zeitleisten-Eintrag, wie der Verlauf bei GitHub.
+                            if (n.ereignis) {
+                                return (
+                                    <div key={n.id} className="pc-ereignis">
+                                        <span className="pc-ereignis-text">{n.text}</span>
+                                    </div>
+                                );
+                            }
                             const rechts = n.autor?.seite === "rechts";
                             const farbe = avatarFarbe(n.autor);
                             return (

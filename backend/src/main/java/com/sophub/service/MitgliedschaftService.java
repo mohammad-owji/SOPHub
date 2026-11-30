@@ -20,17 +20,20 @@ public class MitgliedschaftService {
     private final UserRepository userRepository;
     private final EmailService emailService;
     private final BetreuungsEinladungRepository betreuungsEinladungRepository;
+    private final ProjektChatService projektChatService;
 
     public MitgliedschaftService(ProjektMitgliedRepository projektMitgliedRepository,
                                  ProjektRepository projektRepository,
                                  UserRepository userRepository,
                                  EmailService emailService,
-                                 BetreuungsEinladungRepository betreuungsEinladungRepository) {
+                                 BetreuungsEinladungRepository betreuungsEinladungRepository,
+                                 ProjektChatService projektChatService) {
         this.projektMitgliedRepository = projektMitgliedRepository;
         this.projektRepository = projektRepository;
         this.userRepository = userRepository;
         this.emailService = emailService;
         this.betreuungsEinladungRepository = betreuungsEinladungRepository;
+        this.projektChatService = projektChatService;
     }
 
     /** Ist die Person angenommene Co-Betreuung des Projekts (gleiche Rechte wie die Betreuung)? */
@@ -111,6 +114,10 @@ public class MitgliedschaftService {
         mitglied.setProjekt(projekt);
         mitglied.setStudent(student);
         ProjektMitglied gespeichert = projektMitgliedRepository.save(mitglied);
+
+        // Status-Zeile im Projekt-Chat: Teammitglied hinzugefügt
+        // (hinzufügen darf nur der Ersteller -> als handelnde Person eintragen)
+        projektChatService.ereignisMitgliedHinzugefuegt(projekt, projekt.getStudent(), student);
 
         if (projekt.getStudent() != null) {
             emailService.sendeTeamMitgliedEmail(student, projekt.getStudent(), projekt);

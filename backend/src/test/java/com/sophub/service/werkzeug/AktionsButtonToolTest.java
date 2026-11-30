@@ -24,7 +24,8 @@ class AktionsButtonToolTest {
         JsonNode b = ergebnis.bloecke().get(0);
         assertThat(b.get("typ").asText()).isEqualTo("action");
         assertThat(b.get("aktion").asText()).isEqualTo("projekt_erstellen");
-        assertThat(b.get("ziel").asText()).isEqualTo("/create-project");
+        // Beide Aktionen führen zum KI-Ideenfinder (Projektideen mit KI)
+        assertThat(b.get("ziel").asText()).isEqualTo("/ideas");
         assertThat(b.get("label").asText()).isNotBlank();
         assertThat(b.get("text").asText()).isNotBlank();
     }

@@ -168,6 +168,7 @@ function ProjectDetails() {
     const [mitteilungZugriff, setMitteilungZugriff] = useState(false);
     const [mitteilungAnzahl, setMitteilungAnzahl] = useState(0);
     const [chatZugriff, setChatZugriff] = useState(false);
+    const [chatUngelesen, setChatUngelesen] = useState(0);
     const [anforderungZugriff, setAnforderungZugriff] = useState(false);
     const [offeneAbgaben, setOffeneAbgaben] = useState(0);
 
@@ -615,10 +616,13 @@ function ProjectDetails() {
                                 aria-selected={aktiverReiter === "kommunikation"}
                                 className={`pd-reiter-knopf ${aktiverReiter === "kommunikation" ? "pd-reiter-aktiv" : ""}`}
                                 onClick={() => setReiter("kommunikation")}
-                                title="Mitteilungen (wichtig und verbindlich) und Chat (schnelle Absprachen)"
+                                title="Mitteilungen (wichtig und verbindlich) und Chat (schnelle Absprachen). Grüne Zahl = neue, noch nicht gelesene Chat-Nachrichten"
                             >
                                 Kommunikation
                                 {mitteilungZugriff && <span className="pd-reiter-zahl">{mitteilungAnzahl}</span>}
+                                {chatUngelesen > 0 && (
+                                    <span className="pd-reiter-zahl pd-reiter-zahl-gruen">{chatUngelesen}</span>
+                                )}
                             </button>
                         )}
                         {anforderungZugriff && (
@@ -696,6 +700,8 @@ function ProjectDetails() {
                     <div className={aktiveKommunikation === "chat" ? "" : "d-none"}>
                         <ProjektChat
                             projektId={id}
+                            istAktiv={aktiverReiter === "kommunikation" && aktiveKommunikation === "chat"}
+                            onUngelesen={setChatUngelesen}
                             onZugriff={() => setChatZugriff(true)}
                             onKeinZugriff={() => setChatZugriff(false)}
                         />

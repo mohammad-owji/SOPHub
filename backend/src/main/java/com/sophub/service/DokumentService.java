@@ -46,6 +46,7 @@ public class DokumentService {
     private final AIService aiService;
     private final AnonymizerService anonymizerService;
     private final TagService tagService;
+    private final ProjektChatService projektChatService;
 
     public DokumentService(DokumentRepository dokumentRepository,
                            UserRepository userRepository,
@@ -54,7 +55,8 @@ public class DokumentService {
                            MitgliedschaftService mitgliedschaftService,
                            AIService aiService,
                            AnonymizerService anonymizerService,
-                           TagService tagService) {
+                           TagService tagService,
+                           ProjektChatService projektChatService) {
         this.dokumentRepository = dokumentRepository;
         this.userRepository = userRepository;
         this.projektRepository = projektRepository;
@@ -63,6 +65,7 @@ public class DokumentService {
         this.aiService = aiService;
         this.anonymizerService = anonymizerService;
         this.tagService = tagService;
+        this.projektChatService = projektChatService;
     }
 
     public Dokument hochladen(MultipartFile datei, Long benutzerId, Long projektId, String typ,
@@ -115,7 +118,12 @@ public class DokumentService {
         // Die KI-Auswertung läuft nicht mehr synchron beim Upload (das blockierte die Anfrage
         // mit mehreren KI-Aufrufen), sondern gebündelt on-demand über den Endpunkt
         // GET /sop/api/projekte/{id}/ki-uebersicht.
-        return dokumentRepository.save(dokument);
+        Dokument gespeichert = dokumentRepository.save(dokument);
+
+        // Status-Zeile im Projekt-Chat: Datei hochgeladen (nur bei projektgebundenen Dateien)
+        projektChatService.ereignisDatei(projekt, benutzer, gespeichert.getDateiName(), true);
+
+        return gespeichert;
     }
 
     /**
@@ -264,8 +272,17 @@ public class DokumentService {
             throw new AccessDeniedException("Nur Projekt-Ersteller und Teammitglieder können Dateien löschen.");
         }
 
+        Projekt projekt = dokument.getProjekt();
+        String dateiName = dokument.getDateiName();
+
         Files.deleteIfExists(Paths.get(dokument.getDateiPfad()));
         dokumentRepository.deleteById(dokumentId);
+
+        // Status-Zeile im Projekt-Chat: Datei gelöscht (nur bei projektgebundenen Dateien)
+        if (projekt != null) {
+            User handelnder = userRepository.findByBenutzername(benutzername).orElse(null);
+            projektChatService.ereignisDatei(projekt, handelnder, dateiName, false);
+        }
     }
 
     private String textAusPdfExtrahieren(MultipartFile datei) throws IOException {
